@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Gregbev")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+7925fd082ce09a50b6ff0b1ef9dd945e24a18589")]
 [assembly: System.Reflection.AssemblyProductAttribute("Gregbev")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Gregbev")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
