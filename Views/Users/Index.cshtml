@@ -1,0 +1,25 @@
+@model List<UserListDto>
+@{ ViewData["Title"] = "Users"; }
+<div class="section-header">
+  <input id="tableSearch" class="form-input" style="width:260px" placeholder="Search users…"/>
+  <a asp-action="Create" class="btn btn-primary">+ Invite user</a>
+</div>
+<div class="table-card">
+  <table class="data-table">
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>LMI Number</th><th>Last login</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach(var u in Model)
+    {
+      var rb=u.Role switch{"SuperAdmin"=>"danger","Manager"=>"warning","Inspector"=>"info",_=>"gray"};
+      <tr>
+        <td class="td-primary">@u.FullName</td>
+        <td style="font-size:13px">@u.Email</td>
+        <td><span class="badge badge-@rb">@u.Role</span></td>
+        <td style="font-size:13px;font-family:monospace">@(u.LmiNumber??"—")</td>
+        <td style="font-size:12px;color:var(--text-muted)">@(u.LastLoginAt?.ToString("dd MMM yyyy HH:mm")??"Never")</td>
+        <td><span class="badge badge-@(u.IsActive?"success":"danger")">@(u.IsActive?"Active":"Inactive")</span></td>
+      </tr>
+    }
+    </tbody>
+  </table>
+</div>

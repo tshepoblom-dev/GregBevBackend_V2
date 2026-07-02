@@ -1,0 +1,53 @@
+@model List<TemplateListDto>
+@{ ViewData["Title"] = "Form Templates"; }
+
+<div class="section-header">
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a asp-action="Index" class="btn btn-ghost btn-sm">All</a>
+    @foreach(var c in (TemplateCategory[])ViewBag.Categories)
+    {<a asp-action="Index" asp-route-category="@((int)c)" class="btn btn-ghost btn-sm">@c</a>}
+  </div>
+  @if(User.IsInRole("Manager")||User.IsInRole("SuperAdmin"))
+  {<a asp-action="Create" class="btn btn-primary">+ New template</a>}
+</div>
+
+@if(!Model.Any())
+{
+  <div class="empty-state"><div class="empty-icon">📋</div><p>No templates yet. Create your first inspection template.</p></div>
+}
+else
+{
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">
+    @foreach(var t in Model)
+    {
+      var sb=t.Status switch{TemplateStatus.Active=>"success",TemplateStatus.Draft=>"warning",_=>"gray"};
+      <div class="table-card" style="padding:18px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <div style="font-size:15px;font-weight:600">@t.Name</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">@t.Category · v@t.Version</div>
+          </div>
+          <span class="badge badge-@sb">@t.Status</span>
+        </div>
+        <div style="display:flex;gap:12px;font-size:12.5px;color:var(--text-muted)">
+          <span>@t.SectionCount section@(t.SectionCount!=1?"s":"")</span>
+          <span>@t.FieldCount field@(t.FieldCount!=1?"s":"")</span>
+          @if(t.GeneratesCertificate){<span style="color:var(--brand)">📄 Generates cert</span>}
+        </div>
+        <div style="display:flex;gap:8px;margin-top:4px">
+          <a asp-action="Builder" asp-route-id="@t.Id" class="btn btn-ghost btn-sm" style="flex:1;justify-content:center">
+            @(t.Status==TemplateStatus.Draft?"✎ Edit":"👁 View")
+          </a>
+          @if(t.Status==TemplateStatus.Draft&&(User.IsInRole("Manager")||User.IsInRole("SuperAdmin")))
+          {
+            <form method="post" asp-action="Publish" asp-route-id="@t.Id" style="flex:1">
+              @Html.AntiForgeryToken()
+              <button type="submit" class="btn btn-primary btn-sm" style="width:100%;justify-content:center"
+                      onclick="return confirm('Publish and lock this template?')">↑ Publish</button>
+            </form>
+          }
+        </div>
+      </div>
+    }
+  </div>
+}

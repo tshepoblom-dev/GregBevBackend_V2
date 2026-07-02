@@ -1,0 +1,45 @@
+@model List<InspectionListDto>
+@{ ViewData["Title"] = "Inspections"; }
+
+<div class="section-header">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <input id="tableSearch" class="form-input" style="width:220px" placeholder="Search…"/>
+    @foreach (var s in (InspectionStatus[])ViewBag.Statuses)
+    {
+      var badge = s switch { InspectionStatus.Approved or InspectionStatus.CertificateIssued => "success", InspectionStatus.PendingReview => "info", InspectionStatus.Rejected => "danger", InspectionStatus.InProgress => "warning", _ => "gray" };
+      var count = Model.Count(i => i.Status == s);
+      <a asp-action="Index" asp-route-status="@((int)s)" class="btn btn-ghost btn-sm">
+        @s @if(count>0){<span class="badge badge-@badge" style="margin-left:4px">@count</span>}
+      </a>
+    }
+    <a asp-action="Index" class="btn btn-ghost btn-sm">All</a>
+  </div>
+  <span style="font-size:13px;color:var(--text-muted)">@Model.Count inspections</span>
+</div>
+
+<div class="table-card">
+  <table class="data-table">
+    <thead><tr><th>Asset</th><th>Client / Site</th><th>Template</th><th>Inspector</th><th>Status</th><th>Completed</th><th></th></tr></thead>
+    <tbody>
+    @if(!Model.Any()){<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-hint)">No inspections found.</td></tr>}
+    @foreach(var i in Model)
+    {
+      var sb = i.Status switch{ InspectionStatus.Approved or InspectionStatus.CertificateIssued=>"success", InspectionStatus.PendingReview=>"info", InspectionStatus.Rejected=>"danger", InspectionStatus.InProgress=>"warning",_=>"gray"};
+      <tr>
+        <td class="td-primary">@i.AssetName</td>
+        <td><div>@i.ClientName</div><div style="font-size:12px;color:var(--text-muted)">@i.SiteName</div></td>
+        <td style="font-size:13px">@i.TemplateName</td>
+        <td style="font-size:13px">@i.InspectorName</td>
+        <td><span class="badge badge-@sb">@i.Status</span></td>
+        <td style="font-size:12px;color:var(--text-muted)">@i.CompletedAt?.ToString("dd MMM yyyy")</td>
+        <td><a asp-action="Detail" asp-route-id="@i.Id" class="btn btn-ghost btn-xs">View</a></td>
+      </tr>
+    }
+    </tbody>
+  </table>
+</div>
+
+<div style="display:flex;justify-content:center;gap:6px;margin-top:16px">
+  @if((int)ViewBag.CurrentPage>1){<a asp-action="Index" asp-route-page="@((int)ViewBag.CurrentPage-1)" class="btn btn-ghost btn-sm">← Previous</a>}
+  @if(Model.Count==30){<a asp-action="Index" asp-route-page="@((int)ViewBag.CurrentPage+1)" class="btn btn-ghost btn-sm">Next →</a>}
+</div>

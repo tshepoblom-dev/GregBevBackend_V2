@@ -1,0 +1,139 @@
+@model TemplateDetailDto
+@{ ViewData["Title"] = $"Builder — {Model.Name}"; }
+
+<div class="builder-shell">
+  <div class="builder-sidebar">
+    <div class="builder-sidebar-header">
+      <div>
+        <div style="font-size:14px;font-weight:600">@Model.Name</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:2px">
+          v@Model.Version ·
+          <span class="badge badge-@(Model.Status==TemplateStatus.Active?"success":"warning")">@Model.Status</span>
+        </div>
+      </div>
+      @if(Model.Status==TemplateStatus.Draft)
+      {
+        <button class="btn btn-primary btn-sm" id="btnPublish" data-id="@Model.Id">Publish</button>
+      }
+      else
+      {
+        <form method="post" action="/Templates/Clone/@Model.Id" style="display:inline">
+          @Html.AntiForgeryToken()
+          <input type="hidden" name="newName" value="@Model.Name (copy)"/>
+          <button class="btn btn-ghost btn-sm">Clone to edit</button>
+        </form>
+      }
+    </div>
+
+    @if(Model.Status==TemplateStatus.Draft)
+    {
+      <button class="btn btn-ghost btn-sm" id="btnAddSection" style="margin:8px 10px 4px;width:calc(100% - 20px)">+ Add section</button>
+    }
+
+    <div id="sectionsTree" class="sections-tree"></div>
+  </div>
+
+  <div class="builder-preview">
+    <div class="preview-header">
+      <span style="font-size:12px;font-weight:500;color:var(--text-muted)">Live preview</span>
+    </div>
+    <div class="preview-frame">
+      <div class="preview-phone">
+        <div class="phone-header"><span>@Model.Name</span><span class="phone-status">Inspection</span></div>
+        <div class="phone-body" id="phoneBody"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+@* Field modal *@
+<div class="modal-overlay" id="fieldModal" style="display:none">
+  <div class="modal-card">
+    <div class="modal-header"><h3 id="fieldModalTitle">Add field</h3><button class="icon-btn" id="closeFieldModal">✕</button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label class="form-label">Field type</label>
+        <select id="fieldType" class="form-select">
+          <option value="YesNoNA">Yes / No / N/A  (checklist item)</option>
+          <option value="Text">Text</option>
+          <option value="DefectText">Defect description</option>
+          <option value="Number">Number</option>
+          <option value="Measurement">Measurement (+ unit)</option>
+          <option value="MeasurementPair">Measurement pair (original / adjusted)</option>
+          <option value="Date">Date</option>
+          <option value="Signature">Signature</option>
+          <option value="Photo">Photo</option>
+          <option value="GPS">GPS (auto)</option>
+          <option value="Dropdown">Dropdown</option>
+          <option value="Header">Section header (non-input)</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Label <span class="required-star">*</span></label>
+        <input type="text" id="fieldLabel" class="form-input" placeholder="e.g. Check condition of buffers"/>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Help text</label>
+        <input type="text" id="fieldHelpText" class="form-input"/>
+      </div>
+      <div class="form-row" id="unitRow">
+        <label class="form-label">Unit</label>
+        <input type="text" id="fieldUnit" class="form-input" style="width:120px" placeholder="mm"/>
+      </div>
+      <div class="form-row" id="unit2Row" style="display:none">
+        <label class="form-label">Unit 2 (adjusted)</label>
+        <input type="text" id="fieldUnit2" class="form-input" style="width:120px" placeholder="mm"/>
+      </div>
+      <div class="form-row" id="dropdownRow" style="display:none">
+        <label class="form-label">Options (one per line)</label>
+        <textarea id="fieldOptions" class="form-input" rows="4" placeholder="Option A&#10;Option B"></textarea>
+      </div>
+      <div class="form-row form-row--inline">
+        <label class="checkbox-label"><input type="checkbox" id="fieldRequired"/> Required</label>
+        <label class="checkbox-label"><input type="checkbox" id="fieldDefect"/> Flag as defect when "No"</label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="cancelFieldModal">Cancel</button>
+      <button class="btn btn-primary" id="saveFieldBtn">Save field</button>
+    </div>
+  </div>
+</div>
+
+@* Section modal *@
+<div class="modal-overlay" id="sectionModal" style="display:none">
+  <div class="modal-card">
+    <div class="modal-header"><h3 id="sectionModalTitle">Add section</h3><button class="icon-btn" id="closeSectionModal">✕</button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label class="form-label">Title <span class="required-star">*</span></label>
+        <input type="text" id="sectionTitle" class="form-input" placeholder="e.g. Structure 1 (Facing Crab)"/>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Instruction</label>
+        <input type="text" id="sectionInstruction" class="form-input"/>
+      </div>
+      <div class="form-row form-row--inline">
+        <label class="checkbox-label"><input type="checkbox" id="sectionRepeatable"/> Repeatable section</label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="cancelSectionModal">Cancel</button>
+      <button class="btn btn-primary" id="saveSectionBtn">Save section</button>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<script src="~/js/builder.js" asp-append-version="true"></script>
+<script>
+window.BUILDER_CONFIG={
+  templateId:"@Model.Id",
+  isEditable:@Json.Serialize(Model.Status==TemplateStatus.Draft),
+  sections:@Json.Serialize(Model.Sections),
+  saveSectionsUrl:"@Url.Action("SaveSections","Templates",new{id=Model.Id})",
+  publishUrl:"@Url.Action("Publish","Templates",new{id=Model.Id})"
+};
+</script>
+}

@@ -1,0 +1,38 @@
+@model CreateClientRequest
+@{ ViewData["Title"] = "New Client"; }
+<div style="max-width:600px">
+  <div class="table-card" style="padding:24px">
+    <h2 style="font-size:16px;font-weight:600;margin-bottom:20px">Register new client</h2>
+    <form asp-action="Create" method="post">
+      @Html.AntiForgeryToken()
+      <div class="form-row">
+        <label class="form-label">Client name <span class="required-star">*</span></label>
+        <input name="Name" class="form-input" required placeholder="e.g. Kolomela Mine"/>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-row"><label class="form-label">Contact person</label><input name="ContactPerson" class="form-input"/></div>
+        <div class="form-row"><label class="form-label">Contact number</label><input name="ContactNumber" class="form-input" type="tel"/></div>
+        <div class="form-row"><label class="form-label">Email</label><input name="Email" class="form-input" type="email"/></div>
+        <div class="form-row">
+          <label class="form-label">Industry</label>
+          <select name="Industry" class="form-select">
+            <option value="">— Select —</option>
+            <option>Mining</option>
+            <option>Private Sector</option>
+            <option>Waste Management</option>
+            <option>Construction</option>
+            <option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Address</label>
+        <input name="Address" class="form-input"/>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:20px">
+        <button type="submit" class="btn btn-primary">Save client</button>
+        <a asp-action="Index" class="btn btn-ghost">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>

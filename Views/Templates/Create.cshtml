@@ -1,0 +1,57 @@
+@model CreateTemplateViewModel
+@{ ViewData["Title"] = "New Template"; }
+
+<div style="max-width:600px">
+  <div class="table-card" style="padding:24px">
+    <h2 style="font-size:16px;font-weight:600;margin-bottom:20px">Create inspection template</h2>
+    <form asp-action="Create" method="post">
+      @Html.AntiForgeryToken()
+      <div class="form-row">
+        <label class="form-label" asp-for="Name">Template name <span class="required-star">*</span></label>
+        <input asp-for="Name" class="form-input" placeholder="e.g. EOT Crane Service Checklist"/>
+        <span asp-validation-for="Name" style="color:var(--danger);font-size:12px"></span>
+      </div>
+      <div class="form-row">
+        <label class="form-label" asp-for="Description">Description</label>
+        <input asp-for="Description" class="form-input" placeholder="Optional description"/>
+      </div>
+      <div class="form-row">
+        <label class="form-label" asp-for="Category">Category <span class="required-star">*</span></label>
+        <select asp-for="Category" class="form-select"
+                asp-items="Html.GetEnumSelectList<TemplateCategory>()"></select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Expiry rules</label>
+        <div style="display:flex;gap:16px;flex-wrap:wrap">
+          <label class="checkbox-label"><input type="checkbox" id="c6" checked/> 6-monthly required</label>
+          <label class="checkbox-label"><input type="checkbox" id="c12" checked/> 12-monthly required</label>
+          <label class="checkbox-label"><input type="checkbox" id="cmr"/> Man-riding</label>
+        </div>
+        <input asp-for="ExpiryRulesJson" type="hidden" id="expiryJson"/>
+      </div>
+      <div class="form-row form-row--inline">
+        <label class="checkbox-label">
+          <input asp-for="GeneratesCertificate" type="checkbox"/> Generates signed certificate on approval
+        </label>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:20px">
+        <button type="submit" class="btn btn-primary">Create &amp; open builder</button>
+        <a asp-action="Index" class="btn btn-ghost">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+function updateExpiry(){
+  document.getElementById('expiryJson').value=JSON.stringify({
+    has6Monthly:document.getElementById('c6').checked,
+    has12Monthly:document.getElementById('c12').checked,
+    hasManRiding:document.getElementById('cmr').checked
+  });
+}
+['c6','c12','cmr'].forEach(id=>document.getElementById(id).addEventListener('change',updateExpiry));
+updateExpiry();
+</script>
+}

@@ -1,0 +1,48 @@
+@model DashboardDto
+@{ ViewData["Title"] = "Dashboard"; }
+
+<div class="stats-grid">
+  <div class="stat-card"><div class="stat-label">Active Assets</div><div class="stat-value">@Model.TotalAssets</div></div>
+  <div class="stat-card stat-card--warning"><div class="stat-label">Due This Month</div><div class="stat-value">@Model.DueThisMonth</div></div>
+  <div class="stat-card stat-card--danger"><div class="stat-label">Overdue</div><div class="stat-value">@Model.Overdue</div></div>
+  <div class="stat-card stat-card--info"><div class="stat-label">Pending Approval</div><div class="stat-value">@Model.PendingApprovals</div></div>
+  <div class="stat-card stat-card--success"><div class="stat-label">Certs This Month</div><div class="stat-value">@Model.CertsThisMonth</div></div>
+</div>
+
+<div class="section-header">
+  <h2 class="section-title">Expiry Alerts</h2>
+  <a asp-controller="Inspections" asp-action="Index" class="btn btn-ghost btn-sm">View all →</a>
+</div>
+
+@if (!Model.Alerts.Any())
+{
+  <div class="empty-state"><div class="empty-icon">✓</div><p>No expiry alerts. All assets are within compliance.</p></div>
+}
+else
+{
+  <div class="table-card">
+    <table class="data-table">
+      <thead><tr><th>Asset</th><th>Client</th><th>Expiry</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      @foreach (var a in Model.Alerts.OrderBy(x => x.DaysUntilExpiry))
+      {
+        <tr>
+          <td class="td-primary">@a.AssetName</td>
+          <td>@a.ClientName</td>
+          <td>@a.ExpiryDate.ToString("dd MMM yyyy")</td>
+          <td>
+            @if (a.DaysUntilExpiry < 0)
+            { <span class="badge badge-danger">@Math.Abs(a.DaysUntilExpiry)d overdue</span> }
+            else
+            { <span class="badge badge-@a.Level">@a.DaysUntilExpiry days</span> }
+          </td>
+          <td>
+            <a asp-controller="Assets" asp-action="Index"
+               asp-route-id="@a.AssetId" class="btn btn-ghost btn-xs">Schedule →</a>
+          </td>
+        </tr>
+      }
+      </tbody>
+    </table>
+  </div>
+}

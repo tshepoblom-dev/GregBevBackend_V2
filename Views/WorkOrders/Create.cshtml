@@ -1,0 +1,84 @@
+@model CreateWorkOrderRequest
+@{ ViewData["Title"] = "New Work Order"; }
+<div style="max-width:640px">
+  <div class="table-card" style="padding:24px">
+    <h2 style="font-size:16px;font-weight:600;margin-bottom:20px">Create work order</h2>
+    <form asp-action="Create" method="post">
+      @Html.AntiForgeryToken()
+      <div class="form-row">
+        <label class="form-label">Client <span class="required-star">*</span></label>
+        <select name="ClientId" class="form-select" id="clientSelect"
+                onchange="loadSites(this.value)">
+          <option value="">— Select client —</option>
+          @if (ViewBag.Clients != null)
+          {
+            foreach (var c in (IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Clients)
+            { <option value="@c.Value">@c.Text</option> }
+          }
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Site</label>
+        <select name="SiteId" class="form-select" id="siteSelect">
+          <option value="">— Select site (optional) —</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Assign to <span class="required-star">*</span></label>
+        <select name="AssignedToId" class="form-select">
+          <option value="">— Select inspector —</option>
+          @if (ViewBag.Inspectors != null)
+          {
+            foreach (var u in (IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Inspectors)
+            { <option value="@u.Value">@u.Text</option> }
+          }
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Scheduled date <span class="required-star">*</span></label>
+        <input name="ScheduledDate" type="date" class="form-input" required
+               min="@DateTime.Today.ToString("yyyy-MM-dd")"/>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Inspection template <span class="required-star">*</span></label>
+        <select name="TemplateId" class="form-select">
+          <option value="">— Select template —</option>
+          @if (ViewBag.Templates != null)
+          {
+            foreach (var t in (IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Templates)
+            { <option value="@t.Value">@t.Text</option> }
+          }
+        </select>
+      </div>
+      <div class="form-row" id="assetRows">
+        <label class="form-label">Assets to inspect <span class="required-star">*</span></label>
+        <p style="font-size:13px;color:var(--text-muted)">Select a client first to load assets.</p>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Notes</label>
+        <textarea name="Notes" class="form-input" rows="3"
+                  placeholder="Any special instructions for the inspector…"></textarea>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:20px">
+        <button type="submit" class="btn btn-primary">Create &amp; notify inspector</button>
+        <a asp-action="Index" class="btn btn-ghost">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+// Minimal dynamic asset/site loading — in production wire to /api/v1/assets and /api/v1/clients/sites
+async function loadSites(clientId) {
+  const sel = document.getElementById('siteSelect');
+  sel.innerHTML = '<option value="">— Loading… —</option>';
+  if (!clientId) { sel.innerHTML = '<option value="">— Select site —</option>'; return; }
+  // Asset checkboxes would be loaded similarly
+  document.getElementById('assetRows').innerHTML = `
+    <label class="form-label">Assets to inspect <span class="required-star">*</span></label>
+    <p style="font-size:13px;color:var(--text-muted)">Asset selection via API — configure after creating work order.</p>
+    <input type="hidden" name="AssetIds" value="[]"/>`;
+}
+</script>
+}

@@ -1,0 +1,227 @@
+@model InspectionDetailDto
+@{
+    ViewData["Title"] = $"Inspection — {Model.Asset.Name}";
+    var isSnapshot  = ViewData["IsSnapshot"] as bool? ?? false;
+    var revNum      = ViewData["RevisionNumber"] as int?;
+    var canApprove  = User.IsInRole("Manager") || User.IsInRole("SuperAdmin");
+    var canEdit     = canApprove ||(Model.Status==InspectionStatus.Draft||Model.Status==InspectionStatus.InProgress||Model.Status==InspectionStatus.Rejected);
+    var canReopen   = canApprove &&(Model.Status==InspectionStatus.Approved||Model.Status==InspectionStatus.CertificateIssued||Model.Status==InspectionStatus.PendingReview);
+    var isPending   = Model.Status == InspectionStatus.PendingReview;
+    var isApproved  = Model.Status == InspectionStatus.Approved || Model.Status == InspectionStatus.CertificateIssued;
+    var sb = Model.Status switch{InspectionStatus.Approved or InspectionStatus.CertificateIssued=>"success",InspectionStatus.PendingReview=>"info",InspectionStatus.Rejected=>"danger",InspectionStatus.InProgress=>"warning",_=>"gray"};
+}
+
+@if(isSnapshot)
+{
+  <div style="background:#fffbeb;border:1px solid #fde68a;padding:10px 16px;border-radius:var(--radius);font-size:13px;margin-bottom:16px;color:#92400e">
+    📸 Read-only snapshot — <strong>Revision v@revNum</strong>. &nbsp;
+    <a asp-action="Detail" asp-route-id="@Model.Id">View current →</a> &nbsp;|&nbsp;
+    <a asp-action="History" asp-route-id="@Model.Id">Full history →</a>
+  </div>
+}
+
+@if(!isSnapshot && canReopen && isApproved)
+{
+  <div class="alert-card alert-card--warning" style="margin-bottom:16px">
+    <span>🔒 This inspection is <strong>@Model.Status</strong>. Reopen to make corrections.</span>
+    <button class="btn btn-ghost btn-sm" style="border-color:var(--warning)"
+            onclick="document.getElementById('reopenModal').style.display='flex'">
+      🔓 Reopen for editing
+    </button>
+  </div>
+}
+
+<div class="inspection-header">
+  <div class="inspection-meta">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+      <h2 class="inspection-title">@Model.Asset.Name</h2>
+      <span class="badge badge-@sb" style="font-size:13px;padding:4px 12px">@Model.Status</span>
+      @if(isSnapshot){<span class="badge badge-gray">Snapshot v@revNum</span>}
+    </div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap;font-size:13px;color:var(--text-muted)">
+      <span>📍 @Model.Asset.ClientName — @Model.Asset.SiteName</span>
+      <span>👤 @Model.InspectorName @(Model.InspectorLmiNumber!=null?$"({Model.InspectorLmiNumber})":"")</span>
+      <span>📋 @Model.TemplateName v@Model.TemplateVersion</span>
+      @if(Model.CompletedAt.HasValue){<span>✓ @Model.CompletedAt.Value.ToString("dd MMM yyyy HH:mm")</span>}
+    </div>
+    @if(Model.Expiry6Monthly.HasValue||Model.Expiry12Monthly.HasValue)
+    {
+      <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+        @{
+          void ExpiryBadge(DateTimeOffset? exp, string label){
+            if(exp==null)return;
+            var days=(int)(exp.Value-DateTimeOffset.UtcNow).TotalDays;
+            var level=days<0?"danger":days<30?"warning":"success";
+          }
+        }
+        @if(Model.Expiry6Monthly.HasValue){var d=(int)(Model.Expiry6Monthly.Value-DateTimeOffset.UtcNow).TotalDays;var l=d<0?"danger":d<30?"warning":"success";<span class="badge badge-@l">6-monthly: @Model.Expiry6Monthly.Value.ToString("dd MMM yyyy") (@(d<0?$"{Math.Abs(d)}d overdue":$"{d}d"))</span>}
+        @if(Model.Expiry12Monthly.HasValue){var d=(int)(Model.Expiry12Monthly.Value-DateTimeOffset.UtcNow).TotalDays;var l=d<0?"danger":d<30?"warning":"success";<span class="badge badge-@l">12-monthly: @Model.Expiry12Monthly.Value.ToString("dd MMM yyyy")</span>}
+      </div>
+    }
+  </div>
+  @if(!isSnapshot)
+  {
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+      <a asp-action="History" asp-route-id="@Model.Id" class="btn btn-ghost btn-sm">📜 History</a>
+      @foreach(var c in Model.Certificates){<a href="@c.SignedUrl" target="_blank" class="btn btn-primary btn-sm">📄 @c.CertificateNumber</a>}
+      @if(isPending&&canApprove)
+      {
+        <button class="btn btn-primary btn-sm" onclick="showApprove(true)">✓ Approve</button>
+        <button class="btn btn-ghost btn-sm" style="border-color:var(--danger);color:var(--danger)" onclick="showApprove(false)">✕ Reject</button>
+      }
+      @if(isApproved&&!Model.Certificates.Any()&&canApprove)
+      {
+        <form method="post" asp-action="GenerateCertificate" asp-route-id="@Model.Id">
+          @Html.AntiForgeryToken()
+          <input type="hidden" name="certTemplateId" value="@Guid.Empty"/>
+          <button type="submit" class="btn btn-ghost btn-sm">📑 Generate certificate</button>
+        </form>
+      }
+    </div>
+  }
+</div>
+
+@if(!string.IsNullOrWhiteSpace(Model.InspectorNotes))
+{
+  <div class="table-card" style="padding:14px 18px;margin-bottom:20px">
+    <div class="subsection-label">Inspector notes</div>
+    <p style="margin:0;font-size:13.5px">@Model.InspectorNotes</p>
+  </div>
+}
+
+@{var flagged=Model.Responses.Where(r=>r.IsFlagged&&r.FieldType!=FieldType.Header).ToList();}
+@if(flagged.Any())
+{
+  <div class="table-card" style="border-left:4px solid var(--danger);margin-bottom:20px">
+    <div style="padding:12px 16px;background:#fff8f8;border-bottom:1px solid #fecaca;display:flex;align-items:center;justify-content:space-between">
+      <span style="font-weight:600;color:var(--danger)">⚠ @flagged.Count defect@(flagged.Count!=1?"s":"") identified</span>
+      <span class="badge badge-danger">Requires attention</span>
+    </div>
+    <table class="data-table">
+      <tbody>
+      @foreach(var r in flagged)
+      {
+        <tr style="background:#fff8f8">
+          <td style="width:50%">@r.FieldLabel</td>
+          <td><span class="badge badge-danger">@(r.Value??"No")</span></td>
+          <td style="font-size:13px;color:var(--text-muted);font-style:italic">@r.DefectNotes</td>
+        </tr>
+      }
+      </tbody>
+    </table>
+  </div>
+}
+
+@{
+  var grouped=new List<(string,List<ResponseDto>)>();
+  var cur="General";var curF=new List<ResponseDto>();
+  foreach(var r in Model.Responses){if(r.FieldType==FieldType.Header){if(curF.Any()){grouped.Add((cur,curF));curF=new();}cur=r.FieldLabel;}else curF.Add(r);}
+  if(curF.Any())grouped.Add((cur,curF));
+}
+
+@foreach(var (section,fields) in grouped)
+{
+  <div class="responses-section">
+    <div class="response-section-title">@(section)</div>
+    <table class="response-table" style="border:1px solid var(--border);border-top:none;border-radius:0 0 var(--radius-lg) var(--radius-lg)">
+    @foreach(var r in fields)
+    {
+      var vhtml=r.Value switch{"Yes"=>"<span class='response-yes'>Yes</span>","No"=>"<span class='response-no'>No</span>","N/A"=>"<span class='response-na'>N/A</span>",null=>"<span style='color:var(--text-hint)'>—</span>",var v=>System.Web.HttpUtility.HtmlEncode(v)};
+      <tr class="@(r.IsFlagged?"flagged-row":"")">
+        <td style="width:55%">@r.FieldLabel @if(r.IsFlagged){<span class="badge badge-danger" style="font-size:10px;margin-left:4px">defect</span>}</td>
+        <td>
+          @Html.Raw(vhtml)
+          @if(!string.IsNullOrEmpty(r.Value2)){<span style="color:var(--text-muted);font-size:12px"> → @r.Value2</span>}
+          @if(!string.IsNullOrEmpty(r.DefectNotes)){<div style="font-size:12px;color:var(--danger);font-style:italic">@r.DefectNotes</div>}
+        </td>
+        <td>@foreach(var url in r.MediaUrls.Take(3)){<a href="@url" target="_blank"><img src="@url" style="width:36px;height:36px;object-fit:cover;border-radius:4px;margin-right:3px"/></a>}</td>
+      </tr>
+    }
+    </table>
+  </div>
+}
+
+@* Approve/Reject modal *@
+@if(isPending&&canApprove)
+{
+  <div class="modal-overlay" id="approveModal" style="display:none">
+    <div class="modal-card" style="width:420px">
+      <div class="modal-header"><h3 id="approveTitle">Approve</h3><button class="icon-btn" onclick="document.getElementById('approveModal').style.display='none'">✕</button></div>
+      <div class="modal-body">
+        <p id="approveBody" style="font-size:13.5px;margin-bottom:14px"></p>
+        <div id="rejectRow" style="display:none">
+          <label class="form-label">Rejection reason <span class="required-star">*</span></label>
+          <textarea id="rejectReason" class="form-input" rows="3"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="document.getElementById('approveModal').style.display='none'">Cancel</button>
+        <button class="btn btn-primary" id="approveBtn" onclick="submitApprove()">Confirm</button>
+      </div>
+    </div>
+  </div>
+  <form id="approveForm" method="post" asp-action="Approve" asp-route-id="@Model.Id">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="approve" id="approveVal"/>
+    <input type="hidden" name="rejectionReason" id="rejectVal"/>
+  </form>
+}
+
+@* Reopen modal *@
+@if(canReopen&&!isSnapshot)
+{
+  <div class="modal-overlay" id="reopenModal" style="display:none">
+    <div class="modal-card" style="width:440px">
+      <div class="modal-header"><h3>Reopen inspection</h3><button class="icon-btn" onclick="document.getElementById('reopenModal').style.display='none'">✕</button></div>
+      <div class="modal-body">
+        <div style="background:#fef3c7;border-radius:8px;padding:12px;margin-bottom:14px;font-size:13px">
+          ⚠ Reopening will supersede the current certificate and reset status to <strong>In Progress</strong>.
+        </div>
+        <div class="form-row">
+          <label class="form-label">Reason for reopening <span class="required-star">*</span></label>
+          <textarea id="reopenReason" class="form-input" rows="3" placeholder="Why is this inspection being reopened?"></textarea>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Notes</label>
+          <input id="reopenNotes" class="form-input" placeholder="Optional additional context"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="document.getElementById('reopenModal').style.display='none'">Cancel</button>
+        <form id="reopenForm" method="post" asp-action="Reopen" asp-route-id="@Model.Id">
+          @Html.AntiForgeryToken()
+          <input type="hidden" name="reason" id="reopenReasonInput"/>
+          <input type="hidden" name="notes"  id="reopenNotesInput"/>
+          <button type="button" class="btn btn-primary"
+                  style="background:var(--warning);border-color:var(--warning)"
+                  onclick="submitReopen()">Reopen inspection</button>
+        </form>
+      </div>
+    </div>
+  </div>
+}
+
+@section Scripts {
+<script>
+let _approve=true;
+function showApprove(a){
+  _approve=a;
+  document.getElementById('approveTitle').textContent=a?'Approve inspection':'Reject inspection';
+  document.getElementById('approveBody').textContent=a?'This will mark the inspection as approved.':'The inspector will be notified with your reason.';
+  document.getElementById('rejectRow').style.display=a?'none':'';
+  const btn=document.getElementById('approveBtn');btn.textContent=a?'Approve':'Reject';btn.className=a?'btn btn-primary':'btn btn-danger';
+  document.getElementById('approveModal').style.display='flex';
+}
+function submitApprove(){
+  if(!_approve){const r=document.getElementById('rejectReason').value.trim();if(!r)return;document.getElementById('rejectVal').value=r;}
+  document.getElementById('approveVal').value=_approve?'true':'false';
+  document.getElementById('approveForm').submit();
+}
+function submitReopen(){
+  const r=document.getElementById('reopenReason').value.trim();if(!r){document.getElementById('reopenReason').classList.add('input-error');return;}
+  document.getElementById('reopenReasonInput').value=r;
+  document.getElementById('reopenNotesInput').value=document.getElementById('reopenNotes')?.value??'';
+  document.getElementById('reopenForm').submit();
+}
+</script>
+}

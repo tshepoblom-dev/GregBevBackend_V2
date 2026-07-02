@@ -1,0 +1,25 @@
+@model List<ClientListDto>
+@{ ViewData["Title"] = "Clients"; }
+<div class="section-header">
+  <input id="tableSearch" class="form-input" style="width:260px" placeholder="Search clients…"/>
+  @if(User.IsInRole("Manager")||User.IsInRole("SuperAdmin")){<a asp-action="Create" class="btn btn-primary">+ New client</a>}
+</div>
+<div class="table-card">
+  <table class="data-table">
+    <thead><tr><th>Client</th><th>Contact</th><th>Industry</th><th>Sites</th><th>Assets</th><th>Pending</th><th></th></tr></thead>
+    <tbody>
+    @foreach(var c in Model)
+    {
+      <tr>
+        <td class="td-primary">@c.Name</td>
+        <td><div>@c.ContactPerson</div><div style="font-size:12px;color:var(--text-muted)">@c.ContactNumber</div></td>
+        <td><span class="badge badge-gray">@(c.Industry??"General")</span></td>
+        <td>@c.SiteCount</td>
+        <td>@c.AssetCount</td>
+        <td>@if(c.PendingInspections>0){<span class="badge badge-warning">@c.PendingInspections</span>}else{<span style="color:var(--text-hint)">—</span>}</td>
+        <td><a asp-controller="Assets" asp-action="Index" asp-route-clientId="@c.Id" class="btn btn-ghost btn-xs">View assets →</a></td>
+      </tr>
+    }
+    </tbody>
+  </table>
+</div>

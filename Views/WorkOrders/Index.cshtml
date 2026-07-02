@@ -1,0 +1,39 @@
+@model List<WorkOrderListDto>
+@{ ViewData["Title"] = "Work Orders"; }
+<div class="section-header">
+  <div style="display:flex;gap:8px">
+    <a asp-action="Index" class="btn btn-ghost btn-sm">All</a>
+    <a asp-action="Index" asp-route-completed="false" class="btn btn-ghost btn-sm">Open</a>
+    <a asp-action="Index" asp-route-completed="true" class="btn btn-ghost btn-sm">Completed</a>
+  </div>
+  @if(User.IsInRole("Manager")||User.IsInRole("SuperAdmin")){<a asp-action="Create" class="btn btn-primary">+ New work order</a>}
+</div>
+@if(!Model.Any()){<div class="empty-state"><div class="empty-icon">📋</div><p>No work orders yet.</p></div>}
+else
+{
+  <div class="table-card">
+    <table class="data-table">
+      <thead><tr><th>Reference</th><th>Client / Site</th><th>Assigned to</th><th>Scheduled</th><th>Progress</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      @foreach(var w in Model)
+      {
+        var pct=w.InspectionCount>0?(int)((double)w.CompletedCount/w.InspectionCount*100):0;
+        <tr>
+          <td class="td-primary" style="font-family:monospace;font-size:13px">@w.Reference</td>
+          <td><div>@w.ClientName</div>@if(!string.IsNullOrEmpty(w.SiteName)){<div style="font-size:12px;color:var(--text-muted)">@w.SiteName</div>}</td>
+          <td style="font-size:13px">@w.AssignedToName</td>
+          <td style="font-size:13px">@w.ScheduledDate.ToString("dd MMM yyyy")</td>
+          <td style="min-width:120px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="flex:1;height:6px;background:var(--bg);border-radius:3px;overflow:hidden"><div style="height:100%;width:@pct%;background:@(pct==100?"var(--success)":"var(--brand)");border-radius:3px"></div></div>
+              <span style="font-size:12px;color:var(--text-muted)">@w.CompletedCount/@w.InspectionCount</span>
+            </div>
+          </td>
+          <td><span class="badge badge-@(w.IsCompleted?"success":w.ScheduledDate<DateTimeOffset.UtcNow?"danger":"info")">@(w.IsCompleted?"Completed":w.ScheduledDate<DateTimeOffset.UtcNow?"Overdue":"Scheduled")</span></td>
+          <td><a asp-controller="Inspections" asp-action="Index" class="btn btn-ghost btn-xs">Inspections →</a></td>
+        </tr>
+      }
+      </tbody>
+    </table>
+  </div>
+}

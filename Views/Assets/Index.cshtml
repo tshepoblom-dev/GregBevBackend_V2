@@ -1,0 +1,27 @@
+@model List<AssetDto>
+@{ ViewData["Title"] = "Assets"; }
+<div class="section-header">
+  <input id="tableSearch" class="form-input" style="width:260px" placeholder="Search assets…"/>
+</div>
+<div class="table-card">
+  <table class="data-table">
+    <thead><tr><th>Asset</th><th>Client / Site</th><th>Type</th><th>SWL</th><th>Last inspected</th><th>Next due</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach(var a in Model)
+    {
+      var overdue=a.NextDueAt.HasValue&&a.NextDueAt<DateTimeOffset.UtcNow;
+      var dueSoon=a.NextDueAt.HasValue&&!overdue&&a.NextDueAt<DateTimeOffset.UtcNow.AddDays(30);
+      <tr style="@(overdue?"background:#fff8f8":"")@(dueSoon?"background:#fffdf0":"")">
+        <td><div class="td-primary">@a.Name</div>@if(!string.IsNullOrEmpty(a.AssetFgNumber)){<div style="font-size:12px;color:var(--text-muted)">F&G: @a.AssetFgNumber</div>}</td>
+        <td><div>@a.ClientName</div><div style="font-size:12px;color:var(--text-muted)">@a.SiteName</div></td>
+        <td><span class="badge badge-gray">@a.AssetType</span></td>
+        <td>@(a.SwlKg.HasValue?$"{a.SwlKg:0.##} kg":"—")</td>
+        <td style="font-size:13px">@(a.LastInspectedAt?.ToString("dd MMM yyyy")??"Never")</td>
+        <td>@if(a.NextDueAt.HasValue){var d=(int)(a.NextDueAt.Value-DateTimeOffset.UtcNow).TotalDays;var l=overdue?"danger":dueSoon?"warning":"success";<span class="badge badge-@l">@(overdue?$"{Math.Abs(d)}d overdue":$"{d}d")</span>}else{<span style="color:var(--text-hint)">—</span>}</td>
+        <td>@if(a.LastStatus.HasValue){var sb=a.LastStatus.Value switch{InspectionStatus.CertificateIssued or InspectionStatus.Approved=>"success",InspectionStatus.PendingReview=>"info",InspectionStatus.Rejected=>"danger",_=>"gray"};<span class="badge badge-@sb">@a.LastStatus</span>}</td>
+        <td><a asp-controller="Inspections" asp-action="Index" asp-route-assetId="@a.Id" class="btn btn-ghost btn-xs">Inspections →</a></td>
+      </tr>
+    }
+    </tbody>
+  </table>
+</div>
