@@ -72,7 +72,7 @@ public class GetRevisionSnapshotHandler
 
         var assetDto = new AssetDto(
             i.Asset.Id, i.Asset.SiteId, i.Asset.Site.Name,
-            i.Asset.Site.Client.Name, i.Asset.AssetType, i.Asset.Name,
+            i.Asset.Site.ClientId, i.Asset.Site.Client.Name, i.Asset.AssetType, i.Asset.Name,
             i.Asset.Manufacturer, i.Asset.Model, i.Asset.SerialNumber,
             i.Asset.AssetFgNumber, i.Asset.SwlKg, i.Asset.QrCode,
             null, null, null);
@@ -195,7 +195,7 @@ public class SyncPullHandler : IRequestHandler<SyncPullQuery, SyncPullResponse>
             .ToListAsync(ct);
 
         var assetDtos = assets.Select(a => new AssetDto(
-            a.Id, a.SiteId, a.Site.Name, a.Site.Client.Name,
+            a.Id, a.SiteId, a.Site.Name, a.Site.ClientId, a.Site.Client.Name,
             a.AssetType, a.Name, a.Manufacturer, a.Model,
             a.SerialNumber, a.AssetFgNumber, a.SwlKg, a.QrCode,
             a.Inspections
@@ -228,7 +228,7 @@ public class SyncPullHandler : IRequestHandler<SyncPullQuery, SyncPullResponse>
         {
             var assetDto = new AssetDto(
                 i.Asset.Id, i.Asset.SiteId, i.Asset.Site.Name,
-                i.Asset.Site.Client.Name, i.Asset.AssetType, i.Asset.Name,
+                i.Asset.Site.ClientId, i.Asset.Site.Client.Name, i.Asset.AssetType, i.Asset.Name,
                 i.Asset.Manufacturer, i.Asset.Model, i.Asset.SerialNumber,
                 i.Asset.AssetFgNumber, i.Asset.SwlKg, i.Asset.QrCode,
                 null, null, null);

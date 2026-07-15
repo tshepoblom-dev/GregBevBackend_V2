@@ -88,11 +88,11 @@
     <div class="topbar-actions">
       @if (TempData["Success"] != null)
       {
-        <div class="toast toast-success" id="toast">@TempData["Success"]</div>
+        <div class="toast toast-success" id="toast-success" role="status" aria-live="polite">@TempData["Success"]</div>
       }
       @if (TempData["Warning"] != null)
       {
-        <div class="toast toast-warning" id="toast">@TempData["Warning"]</div>
+        <div class="toast toast-warning" id="toast-warning" role="status" aria-live="polite">@TempData["Warning"]</div>
       }
     </div>
   </header>

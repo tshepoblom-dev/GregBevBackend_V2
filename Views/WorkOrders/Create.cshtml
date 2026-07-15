@@ -5,9 +5,10 @@
     <h2 style="font-size:16px;font-weight:600;margin-bottom:20px">Create work order</h2>
     <form asp-action="Create" method="post">
       @Html.AntiForgeryToken()
+      <div asp-validation-summary="ModelOnly" style="color:var(--danger);font-size:13px;background:#fee2e2;padding:10px;border-radius:8px;margin-bottom:14px" class="@(ViewData.ModelState.IsValid ? "d-none" : "")"></div>
       <div class="form-row">
-        <label class="form-label">Client <span class="required-star">*</span></label>
-        <select name="ClientId" class="form-select" id="clientSelect"
+        <label class="form-label" asp-for="ClientId">Client <span class="required-star">*</span></label>
+        <select asp-for="ClientId" class="form-select" id="clientSelect"
                 onchange="loadSites(this.value)">
           <option value="">— Select client —</option>
           @if (ViewBag.Clients != null)
@@ -16,16 +17,17 @@
             { <option value="@c.Value">@c.Text</option> }
           }
         </select>
+        <span asp-validation-for="ClientId" style="color:var(--danger);font-size:12px"></span>
       </div>
       <div class="form-row">
-        <label class="form-label">Site</label>
-        <select name="SiteId" class="form-select" id="siteSelect">
-          <option value="">— Select site (optional) —</option>
+        <label class="form-label" asp-for="SiteId">Site</label>
+        <select asp-for="SiteId" class="form-select" id="siteSelect" onchange="filterAssetsBySite(this.value)" disabled>
+          <option value="">— Select a client first —</option>
         </select>
       </div>
       <div class="form-row">
-        <label class="form-label">Assign to <span class="required-star">*</span></label>
-        <select name="AssignedToId" class="form-select">
+        <label class="form-label" asp-for="AssignedToId">Assign to <span class="required-star">*</span></label>
+        <select asp-for="AssignedToId" class="form-select">
           <option value="">— Select inspector —</option>
           @if (ViewBag.Inspectors != null)
           {
@@ -33,15 +35,17 @@
             { <option value="@u.Value">@u.Text</option> }
           }
         </select>
+        <span asp-validation-for="AssignedToId" style="color:var(--danger);font-size:12px"></span>
       </div>
       <div class="form-row">
-        <label class="form-label">Scheduled date <span class="required-star">*</span></label>
-        <input name="ScheduledDate" type="date" class="form-input" required
+        <label class="form-label" asp-for="ScheduledDate">Scheduled date <span class="required-star">*</span></label>
+        <input asp-for="ScheduledDate" type="date" class="form-input"
                min="@DateTime.Today.ToString("yyyy-MM-dd")"/>
+        <span asp-validation-for="ScheduledDate" style="color:var(--danger);font-size:12px"></span>
       </div>
       <div class="form-row">
-        <label class="form-label">Inspection template <span class="required-star">*</span></label>
-        <select name="TemplateId" class="form-select">
+        <label class="form-label" asp-for="TemplateId">Inspection template <span class="required-star">*</span></label>
+        <select asp-for="TemplateId" class="form-select">
           <option value="">— Select template —</option>
           @if (ViewBag.Templates != null)
           {
@@ -49,14 +53,16 @@
             { <option value="@t.Value">@t.Text</option> }
           }
         </select>
+        <span asp-validation-for="TemplateId" style="color:var(--danger);font-size:12px"></span>
       </div>
       <div class="form-row" id="assetRows">
         <label class="form-label">Assets to inspect <span class="required-star">*</span></label>
         <p style="font-size:13px;color:var(--text-muted)">Select a client first to load assets.</p>
       </div>
+      <span asp-validation-for="AssetIds" style="color:var(--danger);font-size:12px"></span>
       <div class="form-row">
-        <label class="form-label">Notes</label>
-        <textarea name="Notes" class="form-input" rows="3"
+        <label class="form-label" asp-for="Notes">Notes</label>
+        <textarea asp-for="Notes" class="form-input" rows="3"
                   placeholder="Any special instructions for the inspector…"></textarea>
       </div>
       <div style="display:flex;gap:10px;margin-top:20px">
@@ -68,17 +74,73 @@
 </div>
 
 @section Scripts {
+<partial name="_ValidationScriptsPartial" />
 <script>
-// Minimal dynamic asset/site loading — in production wire to /api/v1/assets and /api/v1/clients/sites
+// Client → site → asset cascade, wired to the real API endpoints:
+//   GET /api/v1/Clients/{id}/sites   → SiteListDto[]
+//   GET /api/v1/Assets?clientId=     → AssetDto[]
+let clientAssets = [];
+
+function renderAssetRows(assets) {
+  const rows = document.getElementById('assetRows');
+  if (!assets.length) {
+    rows.innerHTML = `
+      <label class="form-label">Assets to inspect <span class="required-star">*</span></label>
+      <p style="font-size:13px;color:var(--text-muted)">No assets for this selection.</p>`;
+    return;
+  }
+  rows.innerHTML = `
+    <label class="form-label">Assets to inspect <span class="required-star">*</span></label>
+    <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:8px">
+      ${assets.map(a => `
+        <label class="checkbox-label" style="padding:4px 0">
+          <input type="checkbox" name="AssetIds" value="${a.id}"/>
+          ${a.name}${a.serialNumber ? ` (${a.serialNumber})` : ''}
+        </label>`).join('')}
+    </div>`;
+}
+
 async function loadSites(clientId) {
-  const sel = document.getElementById('siteSelect');
-  sel.innerHTML = '<option value="">— Loading… —</option>';
-  if (!clientId) { sel.innerHTML = '<option value="">— Select site —</option>'; return; }
-  // Asset checkboxes would be loaded similarly
+  const siteSel = document.getElementById('siteSelect');
+  clientAssets = [];
+
+  if (!clientId) {
+    siteSel.innerHTML = '<option value="">— Select a client first —</option>';
+    siteSel.disabled = true;
+    document.getElementById('assetRows').innerHTML = `
+      <label class="form-label">Assets to inspect <span class="required-star">*</span></label>
+      <p style="font-size:13px;color:var(--text-muted)">Select a client first to load assets.</p>`;
+    return;
+  }
+
+  siteSel.innerHTML = '<option value="">— Loading… —</option>';
+  siteSel.disabled = true;
   document.getElementById('assetRows').innerHTML = `
     <label class="form-label">Assets to inspect <span class="required-star">*</span></label>
-    <p style="font-size:13px;color:var(--text-muted)">Asset selection via API — configure after creating work order.</p>
-    <input type="hidden" name="AssetIds" value="[]"/>`;
+    <p style="font-size:13px;color:var(--text-muted)">Loading assets…</p>`;
+
+  try {
+    const [sites, assets] = await Promise.all([
+      window.gbFetch('/api/v1/Clients/' + clientId + '/sites'),
+      window.gbFetch('/api/v1/Assets?clientId=' + clientId)
+    ]);
+
+    siteSel.innerHTML = '<option value="">— All sites —</option>' +
+      sites.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+    siteSel.disabled = false;
+
+    clientAssets = assets;
+    renderAssetRows(clientAssets);
+  } catch (err) {
+    siteSel.innerHTML = '<option value="">— Failed to load sites —</option>';
+    document.getElementById('assetRows').innerHTML = `
+      <label class="form-label">Assets to inspect <span class="required-star">*</span></label>
+      <p style="font-size:13px;color:var(--danger)">Could not load assets: ${err.message}</p>`;
+  }
+}
+
+function filterAssetsBySite(siteId) {
+  renderAssetRows(siteId ? clientAssets.filter(a => a.siteId === siteId) : clientAssets);
 }
 </script>
 }

@@ -243,6 +243,8 @@ public class ClientsController : Controller
     [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = "ManagerOrAbove")]
     public async Task<IActionResult> Create(CreateClientRequest req)
     {
+        if (!ModelState.IsValid) return View(req);
+
         await _m.Send(new CreateClientCommand(req));
         TempData["Success"] = "Client created.";
         return RedirectToAction("Index");
@@ -257,24 +259,81 @@ public class AssetsController : Controller
     private readonly IMediator _m;
     public AssetsController(IMediator m) => _m = m;
 
-    public async Task<IActionResult> Index([FromQuery] Guid? clientId)
-        => View(await _m.Send(new GetAssetsQuery(clientId)));
+    private const int PageSize = 25;
+
+    public async Task<IActionResult> Index([FromQuery] Guid? clientId, int page = 1)
+    {
+        var result = await _m.Send(new GetAssetsPagedQuery(clientId, page, PageSize));
+        ViewBag.CurrentPage = result.Page;
+        ViewBag.TotalPages  = result.TotalPages;
+        ViewBag.ClientId    = clientId;
+        return View(result.Items);
+    }
 
     [Authorize(Policy = "ManagerOrAbove")]
     public async Task<IActionResult> Create()
     {
-        // Load sites for the dropdown
-        var clients = await _m.Send(new GetClientsQuery());
-        ViewBag.Sites = new List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>();
-        return View();
+        ViewBag.Sites = await BuildSiteSelectList(null);
+        return View(new CreateAssetRequest(Guid.Empty, AssetType.Other, "", null, null, null, null, null, null, null));
     }
 
     [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = "ManagerOrAbove")]
     public async Task<IActionResult> Create(CreateAssetRequest req)
     {
+        if (req.SiteId == Guid.Empty) ModelState.AddModelError(nameof(req.SiteId), "Select a site.");
+
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Sites = await BuildSiteSelectList(req.SiteId);
+            return View(req);
+        }
+
         await _m.Send(new CreateAssetCommand(req));
         TempData["Success"] = "Asset registered.";
         return RedirectToAction("Index");
+    }
+
+    [Authorize(Policy = "ManagerOrAbove")]
+    public async Task<IActionResult> Edit(Guid id)
+    {
+        var asset = await _m.Send(new GetAssetForEditQuery(id));
+        ViewBag.AssetId   = id;
+        ViewBag.AssetName = asset.Name;
+        ViewBag.SiteName  = $"{asset.ClientName} › {asset.SiteName}";
+        ViewBag.ClientId   = asset.ClientId;
+        ViewBag.ClientName = asset.ClientName;
+        ViewBag.SiteOnlyName = asset.SiteName;
+        return View(new UpdateAssetRequest(
+            asset.Name, asset.AssetType, asset.Manufacturer, asset.Model,
+            asset.YearOfManufacture, asset.SerialNumber, asset.AssetFgNumber,
+            asset.SwlKg, asset.RopeDiaMm, asset.ReevingFalls, asset.IsActive));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = "ManagerOrAbove")]
+    public async Task<IActionResult> Edit(Guid id, UpdateAssetRequest req)
+    {
+        if (!ModelState.IsValid)
+        {
+            var asset = await _m.Send(new GetAssetForEditQuery(id));
+            ViewBag.AssetId   = id;
+            ViewBag.AssetName = asset.Name;
+            ViewBag.SiteName  = $"{asset.ClientName} › {asset.SiteName}";
+            ViewBag.ClientId   = asset.ClientId;
+            ViewBag.ClientName = asset.ClientName;
+            ViewBag.SiteOnlyName = asset.SiteName;
+            return View(req);
+        }
+
+        await _m.Send(new UpdateAssetCommand(id, req));
+        TempData["Success"] = "Asset updated.";
+        return RedirectToAction("Index");
+    }
+
+    private async Task<List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>> BuildSiteSelectList(Guid? selectedSiteId)
+    {
+        var sites = await _m.Send(new GetAllSitesQuery());
+        return sites.Select(s => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(
+            $"{s.ClientName} › {s.Name}", s.Id.ToString(), s.Id == selectedSiteId)).ToList();
     }
 }
 
@@ -286,16 +345,51 @@ public class UsersController : Controller
     private readonly IMediator _m;
     public UsersController(IMediator m) => _m = m;
 
-    public async Task<IActionResult> Index()
-        => View(await _m.Send(new GetUsersQuery()));
+    private const int PageSize = 25;
+
+    public async Task<IActionResult> Index(int page = 1)
+    {
+        var result = await _m.Send(new GetUsersPagedQuery(page, PageSize));
+        ViewBag.CurrentPage = result.Page;
+        ViewBag.TotalPages  = result.TotalPages;
+        return View(result.Items);
+    }
 
     public IActionResult Create() => View();
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CreateUserRequest req)
     {
+        if (!ModelState.IsValid) return View(req);
+
         await _m.Send(new CreateUserCommand(req));
         TempData["Success"] = "User created.";
+        return RedirectToAction("Index");
+    }
+
+    public async Task<IActionResult> Edit(Guid id)
+    {
+        var users = await _m.Send(new GetUsersQuery());
+        var u = users.FirstOrDefault(x => x.Id == id)
+            ?? throw new KeyNotFoundException($"User {id} not found.");
+        ViewBag.UserId = id;
+        var parts = u.FullName.Split(' ', 2);
+        return View(new UpdateUserRequest(
+            parts[0], parts.Length > 1 ? parts[1] : "",
+            Enum.Parse<UserRole>(u.Role), u.LmiNumber, u.IsActive));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(Guid id, UpdateUserRequest req)
+    {
+        if (!ModelState.IsValid)
+        {
+            ViewBag.UserId = id;
+            return View(req);
+        }
+
+        await _m.Send(new UpdateUserCommand(id, req));
+        TempData["Success"] = "User updated.";
         return RedirectToAction("Index");
     }
 }
@@ -314,6 +408,38 @@ public class WorkOrdersController : Controller
     [Authorize(Policy = "ManagerOrAbove")]
     public async Task<IActionResult> Create()
     {
+        await PopulateCreateViewBagAsync();
+        return View();
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = "ManagerOrAbove")]
+    public async Task<IActionResult> Create(CreateWorkOrderRequest req)
+    {
+        if (req.ClientId == Guid.Empty) ModelState.AddModelError(nameof(req.ClientId), "Select a client.");
+        if (req.AssignedToId == Guid.Empty) ModelState.AddModelError(nameof(req.AssignedToId), "Select an inspector.");
+        if (req.TemplateId == Guid.Empty) ModelState.AddModelError(nameof(req.TemplateId), "Select an inspection template.");
+
+        if (!ModelState.IsValid)
+        {
+            await PopulateCreateViewBagAsync();
+            return View(req);
+        }
+
+        await _m.Send(new CreateWorkOrderCommand(req));
+        TempData["Success"] = "Work order created and inspector notified.";
+        return RedirectToAction("Index");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = "ManagerOrAbove")]
+    public async Task<IActionResult> Cancel(Guid id)
+    {
+        await _m.Send(new CancelWorkOrderCommand(id));
+        TempData["Warning"] = "Work order cancelled.";
+        return RedirectToAction("Index");
+    }
+
+    private async Task PopulateCreateViewBagAsync()
+    {
         var clients   = await _m.Send(new GetClientsQuery());
         var users     = await _m.Send(new GetUsersQuery());
         var templates = await _m.Send(new GetTemplatesQuery(null, TemplateStatus.Active));
@@ -327,16 +453,6 @@ public class WorkOrdersController : Controller
         ViewBag.Templates = templates.Select(t =>
             new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(
                 $"{t.Name} v{t.Version}", t.Id.ToString()));
-
-        return View();
-    }
-
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = "ManagerOrAbove")]
-    public async Task<IActionResult> Create(CreateWorkOrderRequest req)
-    {
-        await _m.Send(new CreateWorkOrderCommand(req));
-        TempData["Success"] = "Work order created and inspector notified.";
-        return RedirectToAction("Index");
     }
 }
 

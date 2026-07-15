@@ -314,7 +314,7 @@ public class GetInspectionDetailHandler : IRequestHandler<GetInspectionDetailQue
             .FirstOrDefaultAsync(x => x.Id == q.Id && !x.IsDeleted, ct)
             ?? throw new KeyNotFoundException($"Inspection {q.Id} not found.");
 
-        var asset = new AssetDto(i.Asset.Id, i.Asset.SiteId, i.Asset.Site.Name, i.Asset.Site.Client.Name,
+        var asset = new AssetDto(i.Asset.Id, i.Asset.SiteId, i.Asset.Site.Name, i.Asset.Site.ClientId, i.Asset.Site.Client.Name,
             i.Asset.AssetType, i.Asset.Name, i.Asset.Manufacturer, i.Asset.Model,
             i.Asset.SerialNumber, i.Asset.AssetFgNumber, i.Asset.SwlKg, i.Asset.QrCode, null, null, null);
 
@@ -715,12 +715,38 @@ public class GetAssetsHandler : IRequestHandler<GetAssetsQuery, List<AssetDto>>
         var query = _db.Assets.Where(a => a.OrganisationId == _user.OrgId && a.IsActive);
         if (q.ClientId.HasValue) query = query.Where(a => a.Site.Client.Id == q.ClientId);
         return await query.OrderBy(a => a.Name)
-            .Select(a => new AssetDto(a.Id, a.SiteId, a.Site.Name, a.Site.Client.Name,
+            .Select(a => new AssetDto(a.Id, a.SiteId, a.Site.Name, a.Site.ClientId, a.Site.Client.Name,
             a.AssetType, a.Name, a.Manufacturer, a.Model, a.SerialNumber, a.AssetFgNumber, a.SwlKg, a.QrCode,
             a.Inspections.Where(i => !i.IsDeleted && i.Status == InspectionStatus.CertificateIssued).OrderByDescending(i => i.CompletedAt).Select(i => i.CompletedAt).FirstOrDefault(),
             a.Inspections.Where(i => !i.IsDeleted && i.Status == InspectionStatus.CertificateIssued).OrderByDescending(i => i.CompletedAt).Select(i => i.Expiry6Monthly < i.Expiry12Monthly ? i.Expiry6Monthly : i.Expiry12Monthly).FirstOrDefault(),
             a.Inspections.Where(i => !i.IsDeleted).OrderByDescending(i => i.CreatedAt).Select(i => (InspectionStatus?)i.Status).FirstOrDefault()))
             .ToListAsync(ct);
+    }
+}
+
+// Web-only paginated variant — keeps GetAssetsQuery (used by the mobile API
+// and other internal callers that expect the full unpaged list) untouched.
+public record GetAssetsPagedQuery(Guid? ClientId, int Page, int PageSize) : IRequest<PagedResult<AssetDto>>;
+
+public class GetAssetsPagedHandler : IRequestHandler<GetAssetsPagedQuery, PagedResult<AssetDto>>
+{
+    private readonly IAppDbContext _db; private readonly ICurrentUser _user;
+    public GetAssetsPagedHandler(IAppDbContext db, ICurrentUser user) { _db = db; _user = user; }
+
+    public async Task<PagedResult<AssetDto>> Handle(GetAssetsPagedQuery q, CancellationToken ct)
+    {
+        var query = _db.Assets.Where(a => a.OrganisationId == _user.OrgId && a.IsActive);
+        if (q.ClientId.HasValue) query = query.Where(a => a.Site.Client.Id == q.ClientId);
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderBy(a => a.Name)
+            .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
+            .Select(a => new AssetDto(a.Id, a.SiteId, a.Site.Name, a.Site.ClientId, a.Site.Client.Name,
+            a.AssetType, a.Name, a.Manufacturer, a.Model, a.SerialNumber, a.AssetFgNumber, a.SwlKg, a.QrCode,
+            a.Inspections.Where(i => !i.IsDeleted && i.Status == InspectionStatus.CertificateIssued).OrderByDescending(i => i.CompletedAt).Select(i => i.CompletedAt).FirstOrDefault(),
+            a.Inspections.Where(i => !i.IsDeleted && i.Status == InspectionStatus.CertificateIssued).OrderByDescending(i => i.CompletedAt).Select(i => i.Expiry6Monthly < i.Expiry12Monthly ? i.Expiry6Monthly : i.Expiry12Monthly).FirstOrDefault(),
+            a.Inspections.Where(i => !i.IsDeleted).OrderByDescending(i => i.CreatedAt).Select(i => (InspectionStatus?)i.Status).FirstOrDefault()))
+            .ToListAsync(ct);
+        return new PagedResult<AssetDto>(items, q.Page, q.PageSize, total);
     }
 }
 
@@ -734,7 +760,7 @@ public class GetAssetByQrHandler : IRequestHandler<GetAssetByQrQuery, AssetDto>
         var a = await _db.Assets.Include(x => x.Site).ThenInclude(s => s.Client).Include(x => x.Inspections)
             .FirstOrDefaultAsync(x => x.QrCode == q.QrCode && x.OrganisationId == _user.OrgId, ct)
             ?? throw new KeyNotFoundException($"No asset found for QR: {q.QrCode}");
-        return new AssetDto(a.Id, a.SiteId, a.Site.Name, a.Site.Client.Name, a.AssetType, a.Name,
+        return new AssetDto(a.Id, a.SiteId, a.Site.Name, a.Site.ClientId, a.Site.Client.Name, a.AssetType, a.Name,
             a.Manufacturer, a.Model, a.SerialNumber, a.AssetFgNumber, a.SwlKg, a.QrCode, null, null, null);
     }
 }
@@ -786,6 +812,28 @@ public class GetUsersHandler : IRequestHandler<GetUsersQuery, List<UserListDto>>
             .ToListAsync(ct);
 }
 
+// Web-only paginated variant — keeps GetUsersQuery (used by the mobile API
+// and other internal callers that expect the full unpaged list) untouched.
+public record GetUsersPagedQuery(int Page, int PageSize) : IRequest<PagedResult<UserListDto>>;
+
+public class GetUsersPagedHandler : IRequestHandler<GetUsersPagedQuery, PagedResult<UserListDto>>
+{
+    private readonly IAppDbContext _db; private readonly ICurrentUser _user;
+    public GetUsersPagedHandler(IAppDbContext db, ICurrentUser user) { _db = db; _user = user; }
+
+    public async Task<PagedResult<UserListDto>> Handle(GetUsersPagedQuery q, CancellationToken ct)
+    {
+        var query = _db.Users.Where(u => u.OrganisationId == _user.OrgId);
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderBy(u => u.FirstName).ThenBy(u => u.LastName)
+            .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
+            .Select(u => new UserListDto(u.Id, u.FirstName + " " + u.LastName, u.Email!,
+                u.Role.ToString(), u.LmiNumber, u.IsActive, u.LastLoginAt))
+            .ToListAsync(ct);
+        return new PagedResult<UserListDto>(items, q.Page, q.PageSize, total);
+    }
+}
+
 public class CreateUserHandler : IRequestHandler<CreateUserCommand, Guid>
 {
     private readonly UserManager<ApplicationUser> _users; private readonly ICurrentUser _user;
@@ -809,6 +857,7 @@ public class CreateUserHandler : IRequestHandler<CreateUserCommand, Guid>
 
 public record GetWorkOrdersQuery(bool? Completed = null) : IRequest<List<WorkOrderListDto>>;
 public record CreateWorkOrderCommand(CreateWorkOrderRequest Request) : IRequest<Guid>;
+public record CancelWorkOrderCommand(Guid Id) : IRequest<Unit>;
 
 public class GetWorkOrdersHandler : IRequestHandler<GetWorkOrdersQuery, List<WorkOrderListDto>>
 {
@@ -822,9 +871,24 @@ public class GetWorkOrdersHandler : IRequestHandler<GetWorkOrdersQuery, List<Wor
         if (q.Completed.HasValue) query = query.Where(w => w.IsCompleted == q.Completed);
         return await query.OrderByDescending(w => w.ScheduledDate)
             .Select(w => new WorkOrderListDto(w.Id, w.Reference, w.Client.Name, w.Site != null ? w.Site.Name : null,
-                w.AssignedTo.FirstName + " " + w.AssignedTo.LastName, w.ScheduledDate, w.IsCompleted,
+                w.AssignedTo.FirstName + " " + w.AssignedTo.LastName, w.ScheduledDate, w.IsCompleted, w.IsCancelled,
                 w.Inspections.Count, w.Inspections.Count(i => i.Status == InspectionStatus.CertificateIssued || i.Status == InspectionStatus.Approved)))
             .ToListAsync(ct);
+    }
+}
+
+public class CancelWorkOrderHandler : IRequestHandler<CancelWorkOrderCommand, Unit>
+{
+    private readonly IAppDbContext _db; private readonly ICurrentUser _user;
+    public CancelWorkOrderHandler(IAppDbContext db, ICurrentUser user) { _db = db; _user = user; }
+
+    public async Task<Unit> Handle(CancelWorkOrderCommand cmd, CancellationToken ct)
+    {
+        var wo = await _db.WorkOrders.FirstOrDefaultAsync(w => w.Id == cmd.Id && w.OrganisationId == _user.OrgId, ct)
+            ?? throw new KeyNotFoundException($"Work order {cmd.Id} not found.");
+        if (!wo.IsCompleted && !wo.IsCancelled) wo.IsCancelled = true;
+        await _db.SaveChangesAsync(ct);
+        return Unit.Value;
     }
 }
 
@@ -853,5 +917,108 @@ public class CreateWorkOrderHandler : IRequestHandler<CreateWorkOrderCommand, Gu
             $"Scheduled for {r.ScheduledDate:dd MMM yyyy} — {wo.Inspections.Count} inspection(s)",
             new { workOrderId = wo.Id }, ct);
         return wo.Id;
+    }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// SITES
+// ════════════════════════════════════════════════════════════════════════════
+
+public record GetAllSitesQuery : IRequest<List<SiteListDto>>;
+public record GetSitesByClientQuery(Guid ClientId) : IRequest<List<SiteListDto>>;
+
+public class GetAllSitesHandler : IRequestHandler<GetAllSitesQuery, List<SiteListDto>>
+{
+    private readonly IAppDbContext _db; private readonly ICurrentUser _user;
+    public GetAllSitesHandler(IAppDbContext db, ICurrentUser user) { _db = db; _user = user; }
+
+    public async Task<List<SiteListDto>> Handle(GetAllSitesQuery _, CancellationToken ct) =>
+        await _db.Sites.Where(s => s.OrganisationId == _user.OrgId)
+            .OrderBy(s => s.Client.Name).ThenBy(s => s.Name)
+            .Select(s => new SiteListDto(s.Id, s.ClientId, s.Client.Name, s.Name))
+            .ToListAsync(ct);
+}
+
+public class GetSitesByClientHandler : IRequestHandler<GetSitesByClientQuery, List<SiteListDto>>
+{
+    private readonly IAppDbContext _db; private readonly ICurrentUser _user;
+    public GetSitesByClientHandler(IAppDbContext db, ICurrentUser user) { _db = db; _user = user; }
+
+    public async Task<List<SiteListDto>> Handle(GetSitesByClientQuery q, CancellationToken ct) =>
+        await _db.Sites.Where(s => s.ClientId == q.ClientId && s.OrganisationId == _user.OrgId)
+            .OrderBy(s => s.Name)
+            .Select(s => new SiteListDto(s.Id, s.ClientId, s.Client.Name, s.Name))
+            .ToListAsync(ct);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// ASSET ADMIN
+// ════════════════════════════════════════════════════════════════════════════
+
+public record GetAssetForEditQuery(Guid Id) : IRequest<AssetEditDto>;
+public record UpdateAssetCommand(Guid AssetId, UpdateAssetRequest Request) : IRequest<Unit>;
+
+public class GetAssetForEditHandler : IRequestHandler<GetAssetForEditQuery, AssetEditDto>
+{
+    private readonly IAppDbContext _db;
+    public GetAssetForEditHandler(IAppDbContext db) => _db = db;
+
+    public async Task<AssetEditDto> Handle(GetAssetForEditQuery q, CancellationToken ct)
+    {
+        var a = await _db.Assets.Include(x => x.Site).ThenInclude(s => s.Client)
+            .FirstOrDefaultAsync(x => x.Id == q.Id, ct)
+            ?? throw new KeyNotFoundException($"Asset {q.Id} not found.");
+        return new AssetEditDto(a.Id, a.SiteId, a.Site.Name, a.Site.ClientId, a.Site.Client.Name,
+            a.AssetType, a.Name, a.Manufacturer, a.Model, a.YearOfManufacture,
+            a.SerialNumber, a.AssetFgNumber, a.SwlKg, a.RopeDiaMm, a.ReevingFalls, a.IsActive);
+    }
+}
+
+public class UpdateAssetHandler : IRequestHandler<UpdateAssetCommand, Unit>
+{
+    private readonly IAppDbContext _db;
+    public UpdateAssetHandler(IAppDbContext db) => _db = db;
+
+    public async Task<Unit> Handle(UpdateAssetCommand cmd, CancellationToken ct)
+    {
+        var a = await _db.Assets.FindAsync([cmd.AssetId], ct)
+            ?? throw new KeyNotFoundException($"Asset {cmd.AssetId} not found.");
+        var r = cmd.Request;
+        a.Name = r.Name; a.AssetType = r.AssetType;
+        a.Manufacturer = r.Manufacturer; a.Model = r.Model;
+        a.YearOfManufacture = r.YearOfManufacture;
+        a.SerialNumber = r.SerialNumber; a.AssetFgNumber = r.AssetFgNumber;
+        a.SwlKg = r.SwlKg; a.RopeDiaMm = r.RopeDiaMm;
+        a.ReevingFalls = r.ReevingFalls; a.IsActive = r.IsActive;
+        await _db.SaveChangesAsync(ct);
+        return Unit.Value;
+    }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// USER ADMIN
+// ════════════════════════════════════════════════════════════════════════════
+
+public record UpdateUserCommand(Guid UserId, UpdateUserRequest Request) : IRequest<Unit>;
+
+public class UpdateUserHandler : IRequestHandler<UpdateUserCommand, Unit>
+{
+    private readonly UserManager<ApplicationUser> _users;
+    public UpdateUserHandler(UserManager<ApplicationUser> users) => _users = users;
+
+    public async Task<Unit> Handle(UpdateUserCommand cmd, CancellationToken ct)
+    {
+        var user = await _users.FindByIdAsync(cmd.UserId.ToString())
+            ?? throw new KeyNotFoundException($"User {cmd.UserId} not found.");
+        var r = cmd.Request;
+        user.FirstName = r.FirstName;
+        user.LastName  = r.LastName;
+        user.Role      = r.Role;
+        user.LmiNumber = r.LmiNumber;
+        user.IsActive  = r.IsActive;
+        var result = await _users.UpdateAsync(user);
+        if (!result.Succeeded)
+            throw new InvalidOperationException(string.Join("; ", result.Errors.Select(e => e.Description)));
+        return Unit.Value;
     }
 }

@@ -6,6 +6,7 @@
     <h2 style="font-size:16px;font-weight:600;margin-bottom:20px">Create inspection template</h2>
     <form asp-action="Create" method="post">
       @Html.AntiForgeryToken()
+      <div asp-validation-summary="ModelOnly" style="color:var(--danger);font-size:13px;background:#fee2e2;padding:10px;border-radius:8px;margin-bottom:14px" class="@(ViewData.ModelState.IsValid ? "d-none" : "")"></div>
       <div class="form-row">
         <label class="form-label" asp-for="Name">Template name <span class="required-star">*</span></label>
         <input asp-for="Name" class="form-input" placeholder="e.g. EOT Crane Service Checklist"/>
@@ -43,6 +44,7 @@
 </div>
 
 @section Scripts {
+<partial name="_ValidationScriptsPartial" />
 <script>
 function updateExpiry(){
   document.getElementById('expiryJson').value=JSON.stringify({

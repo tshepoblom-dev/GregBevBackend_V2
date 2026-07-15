@@ -6,20 +6,31 @@
 </div>
 <div class="table-card">
   <table class="data-table">
-    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>LMI Number</th><th>Last login</th><th>Status</th></tr></thead>
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th class="col-hide-narrow">LMI Number</th><th class="col-hide-narrow">Last login</th><th>Status</th><th></th></tr></thead>
     <tbody>
     @foreach(var u in Model)
     {
       var rb=u.Role switch{"SuperAdmin"=>"danger","Manager"=>"warning","Inspector"=>"info",_=>"gray"};
-      <tr>
+      <tr style="@(!u.IsActive?"opacity:0.6":"")">
         <td class="td-primary">@u.FullName</td>
         <td style="font-size:13px">@u.Email</td>
         <td><span class="badge badge-@rb">@u.Role</span></td>
-        <td style="font-size:13px;font-family:monospace">@(u.LmiNumber??"—")</td>
-        <td style="font-size:12px;color:var(--text-muted)">@(u.LastLoginAt?.ToString("dd MMM yyyy HH:mm")??"Never")</td>
+        <td class="col-hide-narrow" style="font-size:13px;font-family:monospace">@(u.LmiNumber??"—")</td>
+        <td class="col-hide-narrow" style="font-size:12px;color:var(--text-muted)">@(u.LastLoginAt?.ToString("dd MMM yyyy HH:mm")??"Never")</td>
         <td><span class="badge badge-@(u.IsActive?"success":"danger")">@(u.IsActive?"Active":"Inactive")</span></td>
+        <td><a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-ghost btn-xs">Edit</a></td>
       </tr>
     }
     </tbody>
   </table>
 </div>
+@if(ViewBag.TotalPages > 1)
+{
+  <div class="pagination">
+    @if(ViewBag.CurrentPage > 1)
+    {<a class="btn btn-ghost btn-sm" asp-action="Index" asp-route-page="@(ViewBag.CurrentPage-1)">← Previous</a>}
+    <span>Page @ViewBag.CurrentPage of @ViewBag.TotalPages</span>
+    @if(ViewBag.CurrentPage < ViewBag.TotalPages)
+    {<a class="btn btn-ghost btn-sm" asp-action="Index" asp-route-page="@(ViewBag.CurrentPage+1)">Next →</a>}
+  </div>
+}

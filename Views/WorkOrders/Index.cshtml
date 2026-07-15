@@ -29,8 +29,17 @@ else
               <span style="font-size:12px;color:var(--text-muted)">@w.CompletedCount/@w.InspectionCount</span>
             </div>
           </td>
-          <td><span class="badge badge-@(w.IsCompleted?"success":w.ScheduledDate<DateTimeOffset.UtcNow?"danger":"info")">@(w.IsCompleted?"Completed":w.ScheduledDate<DateTimeOffset.UtcNow?"Overdue":"Scheduled")</span></td>
-          <td><a asp-controller="Inspections" asp-action="Index" class="btn btn-ghost btn-xs">Inspections →</a></td>
+          <td><span class="badge badge-@(w.IsCancelled?"gray":w.IsCompleted?"success":w.ScheduledDate<DateTimeOffset.UtcNow?"danger":"info")">@(w.IsCancelled?"Cancelled":w.IsCompleted?"Completed":w.ScheduledDate<DateTimeOffset.UtcNow?"Overdue":"Scheduled")</span></td>
+          <td style="display:flex;gap:6px">
+            <a asp-controller="Inspections" asp-action="Index" class="btn btn-ghost btn-xs">Inspections →</a>
+            @if(!w.IsCompleted && !w.IsCancelled && (User.IsInRole("Manager")||User.IsInRole("SuperAdmin")))
+            {
+              <form method="post" asp-action="Cancel" asp-route-id="@w.Id" style="display:inline">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-ghost btn-xs" data-confirm="Cancel work order @w.Reference? This cannot be undone.">Cancel</button>
+              </form>
+            }
+          </td>
         </tr>
       }
       </tbody>

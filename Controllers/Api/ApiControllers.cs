@@ -36,8 +36,8 @@ public class AuthController : ApiBase
 
 // ─── Templates ────────────────────────────────────────────────────────────
 
-[Authorize]
-public class TemplatesController : ApiBase
+[Authorize, Route("api/v1/Templates")]
+public class TemplatesApiController : ApiBase
 {
     [HttpGet]
     public async Task<ActionResult<List<TemplateListDto>>> GetAll(
@@ -81,8 +81,8 @@ public class TemplatesController : ApiBase
 
 // ─── Inspections ──────────────────────────────────────────────────────────
 
-[Authorize]
-public class InspectionsController : ApiBase
+[Authorize, Route("api/v1/Inspections")]
+public class InspectionsApiController : ApiBase
 {
     [HttpGet]
     public async Task<ActionResult<List<InspectionListDto>>> GetAll(
@@ -176,8 +176,8 @@ public class SyncController : ApiBase
 
 // ─── Assets ───────────────────────────────────────────────────────────────
 
-[Authorize]
-public class AssetsController : ApiBase
+[Authorize, Route("api/v1/Assets")]
+public class AssetsApiController : ApiBase
 {
     [HttpGet]
     public async Task<ActionResult<List<AssetDto>>> GetAll([FromQuery] Guid? clientId)
@@ -190,18 +190,22 @@ public class AssetsController : ApiBase
 
 // ─── Clients ──────────────────────────────────────────────────────────────
 
-[Authorize]
-public class ClientsController : ApiBase
+[Authorize, Route("api/v1/Clients")]
+public class ClientsApiController : ApiBase
 {
     [HttpGet]
     public async Task<ActionResult<List<ClientListDto>>> GetAll([FromQuery] string? search)
         => Ok(await M.Send(new GetClientsQuery(search)));
+
+    [HttpGet("{id}/sites")]
+    public async Task<ActionResult<List<SiteListDto>>> GetSites(Guid id)
+        => Ok(await M.Send(new GetSitesByClientQuery(id)));
 }
 
 // ─── Users ────────────────────────────────────────────────────────────────
 
-[Authorize]
-public class UsersController : ApiBase
+[Authorize, Route("api/v1/Users")]
+public class UsersApiController : ApiBase
 {
     [HttpGet, Authorize(Policy = "ManagerOrAbove")]
     public async Task<ActionResult<List<UserListDto>>> GetAll()
@@ -210,12 +214,19 @@ public class UsersController : ApiBase
     [HttpPost, Authorize(Policy = "ManagerOrAbove")]
     public async Task<ActionResult<Guid>> Create([FromBody] CreateUserRequest req)
         => Ok(new { id = await M.Send(new CreateUserCommand(req)) });
+
+    [HttpPut("{id}"), Authorize(Policy = "ManagerOrAbove")]
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUserRequest req)
+    {
+        await M.Send(new UpdateUserCommand(id, req));
+        return NoContent();
+    }
 }
 
 // ─── Work Orders ──────────────────────────────────────────────────────────
 
 [Authorize, Route("api/v1/work-orders")]
-public class WorkOrdersController : ApiBase
+public class WorkOrdersApiController : ApiBase
 {
     [HttpGet]
     public async Task<ActionResult<List<WorkOrderListDto>>> GetAll([FromQuery] bool? completed)

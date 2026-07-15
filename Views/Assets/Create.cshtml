@@ -1,36 +1,51 @@
 @model CreateAssetRequest
-@{ ViewData["Title"] = "New Asset"; }
+@{
+  ViewData["Title"] = "Register Asset";
+  var crumbs = new List<(string Label, string? Url)> {
+    ("Assets", Url.Action("Index", "Assets")),
+    ("New Asset", null)
+  };
+}
+<partial name="_Breadcrumb" model="crumbs" />
 <div style="max-width:600px">
   <div class="table-card" style="padding:24px">
     <h2 style="font-size:16px;font-weight:600;margin-bottom:20px">Register new asset</h2>
     <form asp-action="Create" method="post">
       @Html.AntiForgeryToken()
+      <div asp-validation-summary="ModelOnly" style="color:var(--danger);font-size:13px;background:#fee2e2;padding:10px;border-radius:8px;margin-bottom:14px" class="@(ViewData.ModelState.IsValid ? "d-none" : "")"></div>
       <div class="form-row">
-        <label class="form-label">Asset name <span class="required-star">*</span></label>
-        <input name="Name" class="form-input" required placeholder="e.g. Overhead Crane #3"/>
+        <label class="form-label" asp-for="Name">Asset name <span class="required-star">*</span></label>
+        <input asp-for="Name" class="form-input" placeholder="e.g. Overhead Crane #3"/>
+        <span asp-validation-for="Name" style="color:var(--danger);font-size:12px"></span>
       </div>
       <div class="form-row">
-        <label class="form-label">Type</label>
-        <select name="AssetType" class="form-select"
+        <label class="form-label" asp-for="AssetType">Type <span class="required-star">*</span></label>
+        <select asp-for="AssetType" class="form-select"
                 asp-items="Html.GetEnumSelectList<AssetType>()"></select>
       </div>
       <div class="form-row">
-        <label class="form-label">Site <span class="required-star">*</span></label>
-        <select name="SiteId" class="form-select">
+        <label class="form-label" asp-for="SiteId">Site <span class="required-star">*</span></label>
+        <select asp-for="SiteId" class="form-select">
+          <option value="">— Select site —</option>
           @if (ViewBag.Sites != null)
           {
             foreach (var s in (IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Sites)
-            { <option value="@s.Value">@s.Text</option> }
+            { <option value="@s.Value" selected="@s.Selected">@s.Text</option> }
           }
         </select>
+        <span asp-validation-for="SiteId" style="color:var(--danger);font-size:12px"></span>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-        <div class="form-row"><label class="form-label">Manufacturer</label><input name="Manufacturer" class="form-input"/></div>
-        <div class="form-row"><label class="form-label">Model</label><input name="Model" class="form-input"/></div>
-        <div class="form-row"><label class="form-label">Serial number</label><input name="SerialNumber" class="form-input"/></div>
-        <div class="form-row"><label class="form-label">F&amp;G number</label><input name="AssetFgNumber" class="form-input"/></div>
-        <div class="form-row"><label class="form-label">SWL (kg)</label><input name="SwlKg" type="number" step="0.01" class="form-input"/></div>
-        <div class="form-row"><label class="form-label">Rope diameter (mm)</label><input name="RopeDiaMm" class="form-input"/></div>
+        <div class="form-row"><label class="form-label" asp-for="Manufacturer">Manufacturer</label><input asp-for="Manufacturer" class="form-input"/></div>
+        <div class="form-row"><label class="form-label" asp-for="Model">Model</label><input asp-for="Model" class="form-input"/></div>
+        <div class="form-row"><label class="form-label" asp-for="SerialNumber">Serial number</label><input asp-for="SerialNumber" class="form-input"/></div>
+        <div class="form-row"><label class="form-label" asp-for="AssetFgNumber">F&amp;G number</label><input asp-for="AssetFgNumber" class="form-input"/></div>
+        <div class="form-row">
+          <label class="form-label" asp-for="SwlKg">SWL (kg)</label>
+          <input asp-for="SwlKg" type="number" step="0.01" class="form-input"/>
+          <span asp-validation-for="SwlKg" style="color:var(--danger);font-size:12px"></span>
+        </div>
+        <div class="form-row"><label class="form-label" asp-for="RopeDiaMm">Rope diameter (mm)</label><input asp-for="RopeDiaMm" class="form-input"/></div>
       </div>
       <div style="display:flex;gap:10px;margin-top:20px">
         <button type="submit" class="btn btn-primary">Save asset</button>
@@ -39,3 +54,7 @@
     </form>
   </div>
 </div>
+
+@section Scripts {
+  <partial name="_ValidationScriptsPartial" />
+}

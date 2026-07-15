@@ -8,6 +8,7 @@
   let editingFieldId = null;
   let editingFieldSectionId = null;
   let dirty = false;
+  let lastDeleted = null;
 
   const tree        = document.getElementById('sectionsTree');
   const phoneBody   = document.getElementById('phoneBody');
@@ -46,21 +47,21 @@
       node.dataset.sectionId = sec.id;
       node.innerHTML = `
         <div class="section-node-header">
-          <span data-drag="section" style="cursor:grab;color:var(--text-hint);font-size:16px;touch-action:none">⠿</span>
+          ${cfg.isEditable ? `<button type="button" class="drag-handle" data-drag="section" aria-label="Reorder section">⠿</button>` : ''}
           <span style="flex:1">${esc(sec.title)}</span>
           <span style="font-size:11px;color:var(--text-hint)">${sec.fields.length} field${sec.fields.length!==1?'s':''}</span>
-          ${cfg.isEditable?`<button class="icon-btn" data-act="edit-sec" data-id="${sec.id}">✎</button><button class="icon-btn" data-act="del-sec" data-id="${sec.id}">✕</button>`:''}
+          ${cfg.isEditable?`<button type="button" class="icon-btn" data-act="edit-sec" data-id="${sec.id}" aria-label="Edit section">✎</button><button type="button" class="icon-btn" data-act="del-sec" data-id="${sec.id}" aria-label="Delete section">✕</button>`:''}
         </div>
         <div class="fields-list" data-section-id="${sec.id}">
           ${sec.fields.map(f => `
             <div class="field-node">
-              ${cfg.isEditable ? `<span data-drag="field" style="cursor:grab;color:var(--text-hint);font-size:14px;touch-action:none;flex-shrink:0">⠿</span>` : ''}
+              ${cfg.isEditable ? `<button type="button" class="drag-handle" data-drag="field" aria-label="Reorder field">⠿</button>` : ''}
               <span class="field-type-pill">${esc(fieldTypeMeta[f.fieldType]?.label??f.fieldType)}</span>
               <span class="field-label">${esc(f.label)}</span>
               ${f.isRequired?'<span style="color:var(--danger);font-weight:700;flex-shrink:0">*</span>':''}
-              ${cfg.isEditable?`<div class="field-actions" style="display:flex;gap:2px;margin-left:auto;opacity:0;transition:opacity .1s"><button class="icon-btn" data-act="edit-fld" data-fid="${f.id}" data-sid="${sec.id}">✎</button><button class="icon-btn" data-act="del-fld" data-fid="${f.id}" data-sid="${sec.id}">✕</button></div>`:''}
+              ${cfg.isEditable?`<div class="field-actions"><button type="button" class="icon-btn" data-act="edit-fld" data-fid="${f.id}" data-sid="${sec.id}" aria-label="Edit field">✎</button><button type="button" class="icon-btn" data-act="del-fld" data-fid="${f.id}" data-sid="${sec.id}" aria-label="Delete field">✕</button></div>`:''}
             </div>`).join('')}
-          ${cfg.isEditable?`<button class="add-field-btn" data-act="add-fld" data-sid="${sec.id}">+ Add field</button>`:''}
+          ${cfg.isEditable?`<button type="button" class="add-field-btn" data-act="add-fld" data-sid="${sec.id}">+ Add field</button>`:''}
         </div>`;
       tree.appendChild(node);
     });
@@ -134,9 +135,14 @@
   }
 
   function deleteSection(id) {
-    if (!confirm('Delete this section and all its fields?')) return;
-    sections = sections.filter(s => s.id !== id);
+    const idx = sections.findIndex(s => s.id === id);
+    if (idx < 0) return;
+    const removed = sections[idx];
+    if (!confirm(`Delete section "${removed.title}" and its ${removed.fields.length} field(s)?`)) return;
+    sections.splice(idx, 1);
+    lastDeleted = { type: 'section', data: removed, index: idx };
     dirty = true; renderTree(); scheduleAutosave();
+    showUndoToast(`Section "${removed.title}" removed`);
   }
 
   document.getElementById('saveSectionBtn')?.addEventListener('click', () => {
@@ -186,8 +192,54 @@
 
   function deleteField(fieldId, sectionId) {
     const s = findSection(sectionId);
-    if (s) s.fields = s.fields.filter(f => f.id !== fieldId);
+    if (!s) return;
+    const idx = s.fields.findIndex(f => f.id === fieldId);
+    if (idx < 0) return;
+    const removed = s.fields[idx];
+    if (!confirm(`Delete field "${removed.label}"?`)) return;
+    s.fields.splice(idx, 1);
+    lastDeleted = { type: 'field', data: removed, index: idx, sectionId };
     dirty = true; renderTree(); scheduleAutosave();
+    showUndoToast(`Field "${removed.label}" removed`);
+  }
+
+  function undoLastDelete() {
+    if (!lastDeleted) return;
+    if (lastDeleted.type === 'section') {
+      sections.splice(lastDeleted.index, 0, lastDeleted.data);
+    } else if (lastDeleted.type === 'field') {
+      const s = findSection(lastDeleted.sectionId);
+      if (s) s.fields.splice(lastDeleted.index, 0, lastDeleted.data);
+    }
+    const el = document.getElementById('undoIndicator');
+    if (el) { clearTimeout(el._dismissTimer); el.style.opacity = '0'; }
+    lastDeleted = null;
+    dirty = true; renderTree(); scheduleAutosave();
+  }
+
+  function showUndoToast(msg) {
+    let el = document.getElementById('undoIndicator');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'undoIndicator';
+      el.className = 'save-indicator';
+      el.style.bottom = '64px';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '';
+    el.className = 'save-indicator save-ok';
+    el.style.opacity = '1';
+    const text = document.createElement('span');
+    text.textContent = msg + ' — ';
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'save-indicator-undo';
+    undoBtn.textContent = 'Undo';
+    undoBtn.addEventListener('click', undoLastDelete);
+    el.appendChild(text);
+    el.appendChild(undoBtn);
+    clearTimeout(el._dismissTimer);
+    el._dismissTimer = setTimeout(() => { el.style.opacity = '0'; lastDeleted = null; }, 5000);
   }
 
   function resetFieldModal() {
@@ -355,7 +407,7 @@
   // ── Publish ───────────────────────────────────────────────────────────
   document.getElementById('btnPublish')?.addEventListener('click', async () => {
     await saveToServer();
-    if (!confirm('Publishing will lock this template for editing. Continue?')) return;
+    if (!confirm(`Publish "${cfg.templateName}" v${cfg.templateVersion}? It will be locked for further editing — use Clone to edit after publishing.`)) return;
     const form = Object.assign(document.createElement('form'), { method: 'post', action: cfg.publishUrl });
     const csrf = document.createElement('input');
     Object.assign(csrf, { type: 'hidden', name: '__RequestVerificationToken',

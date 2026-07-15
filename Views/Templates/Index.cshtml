@@ -25,7 +25,7 @@ else
         <div style="display:flex;justify-content:space-between;align-items:flex-start">
           <div>
             <div style="font-size:15px;font-weight:600">@t.Name</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">@t.Category · v@t.Version</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">@t.Category · v@(t.Version)</div>
           </div>
           <span class="badge badge-@sb">@t.Status</span>
         </div>
@@ -43,7 +43,7 @@ else
             <form method="post" asp-action="Publish" asp-route-id="@t.Id" style="flex:1">
               @Html.AntiForgeryToken()
               <button type="submit" class="btn btn-primary btn-sm" style="width:100%;justify-content:center"
-                      onclick="return confirm('Publish and lock this template?')">↑ Publish</button>
+                      data-confirm="Publish '@t.Name' v@(t.Version)? It will be locked for further editing.">↑ Publish</button>
             </form>
           }
         </div>

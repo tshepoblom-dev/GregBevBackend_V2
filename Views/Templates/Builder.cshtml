@@ -1,13 +1,20 @@
 @model TemplateDetailDto
-@{ ViewData["Title"] = $"Builder — {Model.Name}"; }
-
+@{
+  ViewData["Title"] = $"Builder — {Model.Name}";
+  var crumbs = new List<(string Label, string? Url)> {
+    ("Form Templates", Url.Action("Index", "Templates")),
+    (Model.Name, null),
+    ("Builder", null)
+  };
+}
+<partial name="_Breadcrumb" model="crumbs" />
 <div class="builder-shell">
   <div class="builder-sidebar">
     <div class="builder-sidebar-header">
       <div>
         <div style="font-size:14px;font-weight:600">@Model.Name</div>
         <div style="font-size:12px;color:var(--text-muted);margin-top:2px">
-          v@Model.Version ·
+          v@(Model.Version) ·
           <span class="badge badge-@(Model.Status==TemplateStatus.Active?"success":"warning")">@Model.Status</span>
         </div>
       </div>
@@ -29,6 +36,12 @@
     {
       <button class="btn btn-ghost btn-sm" id="btnAddSection" style="margin:8px 10px 4px;width:calc(100% - 20px)">+ Add section</button>
     }
+    else
+    {
+      <div style="margin:8px 10px 4px;padding:10px;font-size:12.5px;color:var(--text-muted);background:var(--bg);border-radius:6px">
+        This template is @(Model.Status==TemplateStatus.Active?"published":"archived") and locked for editing. Use "Clone to edit" above to create an editable Draft copy.
+      </div>
+    }
 
     <div id="sectionsTree" class="sections-tree"></div>
   </div>
@@ -46,10 +59,12 @@
   </div>
 </div>
 
+@Html.AntiForgeryToken()
+
 @* Field modal *@
 <div class="modal-overlay" id="fieldModal" style="display:none">
   <div class="modal-card">
-    <div class="modal-header"><h3 id="fieldModalTitle">Add field</h3><button class="icon-btn" id="closeFieldModal">✕</button></div>
+    <div class="modal-header"><h3 id="fieldModalTitle">Add field</h3><button type="button" class="icon-btn" id="closeFieldModal" aria-label="Close">✕</button></div>
     <div class="modal-body">
       <div class="form-row">
         <label class="form-label">Field type</label>
@@ -103,7 +118,7 @@
 @* Section modal *@
 <div class="modal-overlay" id="sectionModal" style="display:none">
   <div class="modal-card">
-    <div class="modal-header"><h3 id="sectionModalTitle">Add section</h3><button class="icon-btn" id="closeSectionModal">✕</button></div>
+    <div class="modal-header"><h3 id="sectionModalTitle">Add section</h3><button type="button" class="icon-btn" id="closeSectionModal" aria-label="Close">✕</button></div>
     <div class="modal-body">
       <div class="form-row">
         <label class="form-label">Title <span class="required-star">*</span></label>
@@ -126,14 +141,16 @@
 
 @section Scripts {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
-<script src="~/js/builder.js" asp-append-version="true"></script>
 <script>
 window.BUILDER_CONFIG={
   templateId:"@Model.Id",
+  templateName:"@Html.Raw(System.Text.Json.JsonEncodedText.Encode(Model.Name))",
+  templateVersion:@Model.Version,
   isEditable:@Json.Serialize(Model.Status==TemplateStatus.Draft),
   sections:@Json.Serialize(Model.Sections),
   saveSectionsUrl:"@Url.Action("SaveSections","Templates",new{id=Model.Id})",
   publishUrl:"@Url.Action("Publish","Templates",new{id=Model.Id})"
 };
 </script>
+<script src="~/js/builder.js" asp-append-version="true"></script>
 }

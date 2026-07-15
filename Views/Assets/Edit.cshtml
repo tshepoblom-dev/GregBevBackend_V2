@@ -1,0 +1,68 @@
+@model UpdateAssetRequest
+@{
+  ViewData["Title"] = $"Edit — {ViewBag.AssetName}";
+  var crumbs = new List<(string Label, string? Url)> {
+    (ViewBag.ClientName, Url.Action("Index", "Assets", new { clientId = ViewBag.ClientId })),
+    (ViewBag.SiteOnlyName, null),
+    ($"Edit {ViewBag.AssetName}", null)
+  };
+}
+<partial name="_Breadcrumb" model="crumbs" />
+<div style="max-width:600px">
+  <div class="table-card" style="padding:24px">
+    <h2 style="font-size:16px;font-weight:600;margin-bottom:20px">Edit asset</h2>
+    <form asp-action="Edit" asp-route-id="@ViewBag.AssetId" method="post">
+      @Html.AntiForgeryToken()
+      <div asp-validation-summary="ModelOnly" style="color:var(--danger);font-size:13px;background:#fee2e2;padding:10px;border-radius:8px;margin-bottom:14px" class="@(ViewData.ModelState.IsValid ? "d-none" : "")"></div>
+      <div class="form-row">
+        <label class="form-label" asp-for="Name">Asset name <span class="required-star">*</span></label>
+        <input asp-for="Name" class="form-input"/>
+        <span asp-validation-for="Name" style="color:var(--danger);font-size:12px"></span>
+      </div>
+      <div class="form-row">
+        <label class="form-label" asp-for="AssetType">Type <span class="required-star">*</span></label>
+        <select asp-for="AssetType" asp-items="Html.GetEnumSelectList<AssetType>()" class="form-select"></select>
+      </div>
+      <div class="form-row">
+        <label class="form-label" style="color:var(--text-muted)">Site (read-only — set at registration)</label>
+        <div style="font-size:14px;padding:8px 0">@ViewBag.SiteName</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-row"><label class="form-label" asp-for="Manufacturer">Manufacturer</label><input asp-for="Manufacturer" class="form-input"/></div>
+        <div class="form-row"><label class="form-label" asp-for="Model">Model</label><input asp-for="Model" class="form-input"/></div>
+        <div class="form-row">
+          <label class="form-label" asp-for="YearOfManufacture">Year of manufacture</label>
+          <input asp-for="YearOfManufacture" type="number" class="form-input"/>
+          <span asp-validation-for="YearOfManufacture" style="color:var(--danger);font-size:12px"></span>
+        </div>
+        <div class="form-row"><label class="form-label" asp-for="SerialNumber">Serial number</label><input asp-for="SerialNumber" class="form-input"/></div>
+        <div class="form-row"><label class="form-label" asp-for="AssetFgNumber">F&amp;G number</label><input asp-for="AssetFgNumber" class="form-input"/></div>
+        <div class="form-row">
+          <label class="form-label" asp-for="SwlKg">SWL (kg)</label>
+          <input asp-for="SwlKg" type="number" step="0.01" class="form-input"/>
+          <span asp-validation-for="SwlKg" style="color:var(--danger);font-size:12px"></span>
+        </div>
+        <div class="form-row"><label class="form-label" asp-for="RopeDiaMm">Rope diameter (mm)</label><input asp-for="RopeDiaMm" class="form-input"/></div>
+        <div class="form-row">
+          <label class="form-label" asp-for="ReevingFalls">Reeving falls</label>
+          <input asp-for="ReevingFalls" type="number" class="form-input"/>
+          <span asp-validation-for="ReevingFalls" style="color:var(--danger);font-size:12px"></span>
+        </div>
+      </div>
+      <div class="form-row" style="margin-top:12px">
+        <label class="checkbox-label">
+          <input asp-for="IsActive" type="checkbox" data-confirm-uncheck="Decommission @ViewBag.AssetName? It will no longer appear in active inspections."/>
+          Asset is active (uncheck to decommission)
+        </label>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:20px">
+        <button type="submit" class="btn btn-primary">Save changes</button>
+        <a asp-action="Index" class="btn btn-ghost">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+@section Scripts {
+  <partial name="_ValidationScriptsPartial" />
+}

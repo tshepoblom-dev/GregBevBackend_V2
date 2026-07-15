@@ -9,7 +9,14 @@
     var isPending   = Model.Status == InspectionStatus.PendingReview;
     var isApproved  = Model.Status == InspectionStatus.Approved || Model.Status == InspectionStatus.CertificateIssued;
     var sb = Model.Status switch{InspectionStatus.Approved or InspectionStatus.CertificateIssued=>"success",InspectionStatus.PendingReview=>"info",InspectionStatus.Rejected=>"danger",InspectionStatus.InProgress=>"warning",_=>"gray"};
+    var crumbs = new List<(string Label, string? Url)> {
+        ("Assets", Url.Action("Index", "Assets")),
+        (Model.Asset.ClientName, Url.Action("Index", "Assets", new { clientId = Model.Asset.ClientId })),
+        (Model.Asset.SiteName, null),
+        (Model.Asset.Name, null)
+    };
 }
+<partial name="_Breadcrumb" model="crumbs" />
 
 @if(isSnapshot)
 {

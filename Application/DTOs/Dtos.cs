@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Gregbev.Domain.Enums;
 
 namespace Gregbev.Application.DTOs;
@@ -22,13 +23,38 @@ public record UpsertFieldRequest(Guid? Id, FieldType FieldType, string Label, st
 public record ClientListDto(Guid Id, string Name, string? ContactPerson, string? ContactNumber, string? Industry, int SiteCount, int AssetCount, int PendingInspections);
 public record ClientDetailDto(Guid Id, string Name, string? ContactPerson, string? ContactNumber, string? Email, string? Address, string? Industry, List<SiteDto> Sites);
 public record SiteDto(Guid Id, string Name, string? Address, List<AssetDto> Assets);
-public record AssetDto(Guid Id, Guid SiteId, string SiteName, string ClientName, AssetType AssetType, string Name, string? Manufacturer, string? Model, string? SerialNumber, string? AssetFgNumber, decimal? SwlKg, string? QrCode, DateTimeOffset? LastInspectedAt, DateTimeOffset? NextDueAt, InspectionStatus? LastStatus);
-public record CreateAssetRequest(Guid SiteId, AssetType AssetType, string Name, string? Manufacturer, string? Model, string? SerialNumber, string? AssetFgNumber, decimal? SwlKg, string? RopeDiaMm, int? ReevingFalls);
-public record CreateClientRequest(string Name, string? ContactPerson, string? ContactNumber, string? Email, string? Address, string? Industry);
+public record SiteListDto(Guid Id, Guid ClientId, string ClientName, string Name);
+public record AssetDto(Guid Id, Guid SiteId, string SiteName, Guid ClientId, string ClientName, AssetType AssetType, string Name, string? Manufacturer, string? Model, string? SerialNumber, string? AssetFgNumber, decimal? SwlKg, string? QrCode, DateTimeOffset? LastInspectedAt, DateTimeOffset? NextDueAt, InspectionStatus? LastStatus);
+public record AssetEditDto(Guid Id, Guid SiteId, string SiteName, Guid ClientId, string ClientName, AssetType AssetType, string Name, string? Manufacturer, string? Model, int? YearOfManufacture, string? SerialNumber, string? AssetFgNumber, decimal? SwlKg, string? RopeDiaMm, int? ReevingFalls, bool IsActive);
+public record CreateAssetRequest(
+    Guid SiteId,
+    AssetType AssetType,
+    [Required(ErrorMessage = "Asset name is required")] string Name,
+    string? Manufacturer, string? Model, string? SerialNumber, string? AssetFgNumber,
+    [Range(0, double.MaxValue, ErrorMessage = "SWL must be positive")] decimal? SwlKg,
+    string? RopeDiaMm,
+    [Range(1, int.MaxValue, ErrorMessage = "Reeving falls must be positive")] int? ReevingFalls);
+public record UpdateAssetRequest(
+    [Required(ErrorMessage = "Asset name is required")] string Name,
+    AssetType AssetType, string? Manufacturer, string? Model,
+    [Range(1900, 2100, ErrorMessage = "Enter a valid year")] int? YearOfManufacture,
+    string? SerialNumber, string? AssetFgNumber,
+    [Range(0, double.MaxValue, ErrorMessage = "SWL must be positive")] decimal? SwlKg,
+    string? RopeDiaMm,
+    [Range(1, int.MaxValue, ErrorMessage = "Reeving falls must be positive")] int? ReevingFalls,
+    bool IsActive);
+public record CreateClientRequest(
+    [Required(ErrorMessage = "Client name is required")] string Name,
+    string? ContactPerson, string? ContactNumber,
+    [EmailAddress(ErrorMessage = "Enter a valid email address")] string? Email,
+    string? Address, string? Industry);
 
 // ── Work Orders ───────────────────────────────────────────────────────────
-public record WorkOrderListDto(Guid Id, string Reference, string ClientName, string? SiteName, string AssignedToName, DateTimeOffset ScheduledDate, bool IsCompleted, int InspectionCount, int CompletedCount);
-public record CreateWorkOrderRequest(Guid ClientId, Guid? SiteId, Guid AssignedToId, DateTimeOffset ScheduledDate, string? Notes, List<Guid> AssetIds, Guid TemplateId);
+public record WorkOrderListDto(Guid Id, string Reference, string ClientName, string? SiteName, string AssignedToName, DateTimeOffset ScheduledDate, bool IsCompleted, bool IsCancelled, int InspectionCount, int CompletedCount);
+public record CreateWorkOrderRequest(
+    Guid ClientId, Guid? SiteId, Guid AssignedToId, DateTimeOffset ScheduledDate, string? Notes,
+    [MinLength(1, ErrorMessage = "Select at least one asset")] List<Guid> AssetIds,
+    Guid TemplateId);
 
 // ── Inspections ───────────────────────────────────────────────────────────
 public record InspectionListDto(Guid Id, Guid AssetId, string AssetName, string ClientName, string SiteName, string TemplateName, string InspectorName, InspectionStatus Status, InspectionOutcome Outcome, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt, bool HasCertificate);
@@ -69,8 +95,22 @@ public record FieldChangeSummary(string FieldLabel, string? ValueBefore, string?
 
 // ── Users ─────────────────────────────────────────────────────────────────
 public record UserListDto(Guid Id, string FullName, string Email, string Role, string? LmiNumber, bool IsActive, DateTimeOffset? LastLoginAt);
-public record CreateUserRequest(string FirstName, string LastName, string Email, string Password, UserRole Role, string? LmiNumber, string? EcsaNumber);
-public record UpdateUserRequest(string FirstName, string LastName, UserRole Role, string? LmiNumber, bool IsActive);
+public record CreateUserRequest(
+    [Required(ErrorMessage = "First name is required")] string FirstName,
+    [Required(ErrorMessage = "Last name is required")] string LastName,
+    [Required(ErrorMessage = "Email is required"), EmailAddress(ErrorMessage = "Enter a valid email address")] string Email,
+    [Required(ErrorMessage = "Password is required"), MinLength(8, ErrorMessage = "Password must be at least 8 characters"), RegularExpression(@"^(?=.*\d).+$", ErrorMessage = "Password must include at least one digit")] string Password,
+    UserRole Role, string? LmiNumber, string? EcsaNumber);
+public record UpdateUserRequest(
+    [Required(ErrorMessage = "First name is required")] string FirstName,
+    [Required(ErrorMessage = "Last name is required")] string LastName,
+    UserRole Role, string? LmiNumber, bool IsActive);
+
+// ── Paging ────────────────────────────────────────────────────────────────
+public record PagedResult<T>(List<T> Items, int Page, int PageSize, int TotalCount)
+{
+    public int TotalPages => PageSize <= 0 ? 0 : (int)Math.Ceiling(TotalCount / (double)PageSize);
+}
 
 // ── Dashboard ─────────────────────────────────────────────────────────────
 public record DashboardDto(int TotalAssets, int DueThisMonth, int Overdue, int PendingApprovals, int CertsThisMonth, List<ExpiryAlertDto> Alerts);

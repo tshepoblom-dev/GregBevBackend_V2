@@ -20,6 +20,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
@@ -125,7 +126,9 @@ builder.Services.AddScoped<SyncRetryJob>();
 builder.Services.AddScoped<WeeklyReportJob>();
 
 // ── MVC + API ─────────────────────────────────────────────────────────────
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
+        new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -144,9 +147,19 @@ builder.Services.AddCors(o => o.AddPolicy("Mobile",
     p => p.WithOrigins(cfg.GetSection("AllowedOrigins").Get<string[]>() ?? [])
           .AllowAnyHeader().AllowAnyMethod()));
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor |
+        ForwardedHeaders.XForwardedProto |
+        ForwardedHeaders.XForwardedHost;
+
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 // ─────────────────────────────────────────────────────────────────────────
 var app = builder.Build();
-
+app.UseForwardedHeaders();
 // ── Migrate & Seed ────────────────────────────────────────────────────────
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Staging"))
 {
@@ -165,7 +178,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(c => { c.SwaggerEndpoint("/swagger/v1/swagger.json", "Gregbev API v1"); c.RoutePrefix = "swagger"; });
 }
 
-app.UseHttpsRedirection();
+//app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseCors("Mobile");
 app.UseRouting();
@@ -197,15 +210,14 @@ app.Use(async (ctx, next) =>
 app.UseHangfireDashboard("/jobs");
 
 // ── Routes ────────────────────────────────────────────────────────────────
-// API routes → JWT auth
-app.MapControllers()
-   .RequireAuthorization()
-   .WithMetadata();
-
-// MVC conventional routes → cookie auth
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Dashboard}/{action=Index}/{id?}");
+
+// API attribute routes → JWT auth
+app.MapControllers()
+   .RequireAuthorization()
+   .WithMetadata();
 
 // Hangfire recurring jobs
 using (var scope = app.Services.CreateScope())

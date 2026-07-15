@@ -5,38 +5,43 @@
     <h2 style="font-size:16px;font-weight:600;margin-bottom:20px">Invite new user</h2>
     <form asp-action="Create" method="post">
       @Html.AntiForgeryToken()
+      <div asp-validation-summary="ModelOnly" style="color:var(--danger);font-size:13px;background:#fee2e2;padding:10px;border-radius:8px;margin-bottom:14px" class="@(ViewData.ModelState.IsValid ? "d-none" : "")"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="form-row">
-          <label class="form-label">First name <span class="required-star">*</span></label>
-          <input name="FirstName" class="form-input" required/>
+          <label class="form-label" asp-for="FirstName">First name <span class="required-star">*</span></label>
+          <input asp-for="FirstName" class="form-input"/>
+          <span asp-validation-for="FirstName" style="color:var(--danger);font-size:12px"></span>
         </div>
         <div class="form-row">
-          <label class="form-label">Last name <span class="required-star">*</span></label>
-          <input name="LastName" class="form-input" required/>
+          <label class="form-label" asp-for="LastName">Last name <span class="required-star">*</span></label>
+          <input asp-for="LastName" class="form-input"/>
+          <span asp-validation-for="LastName" style="color:var(--danger);font-size:12px"></span>
         </div>
       </div>
       <div class="form-row">
-        <label class="form-label">Email address <span class="required-star">*</span></label>
-        <input name="Email" class="form-input" type="email" required/>
+        <label class="form-label" asp-for="Email">Email address <span class="required-star">*</span></label>
+        <input asp-for="Email" class="form-input" type="email"/>
+        <span asp-validation-for="Email" style="color:var(--danger);font-size:12px"></span>
       </div>
       <div class="form-row">
-        <label class="form-label">Temporary password <span class="required-star">*</span></label>
-        <input name="Password" class="form-input" type="password" minlength="8" required placeholder="Min 8 characters, include a digit"/>
+        <label class="form-label" asp-for="Password">Temporary password <span class="required-star">*</span></label>
+        <input asp-for="Password" class="form-input" type="password" placeholder="Min 8 characters, include a digit"/>
+        <span asp-validation-for="Password" style="color:var(--danger);font-size:12px"></span>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="form-row">
-          <label class="form-label">Role <span class="required-star">*</span></label>
-          <select name="Role" class="form-select"
+          <label class="form-label" asp-for="Role">Role <span class="required-star">*</span></label>
+          <select asp-for="Role" class="form-select"
                   asp-items="Html.GetEnumSelectList<UserRole>()"></select>
         </div>
         <div class="form-row">
-          <label class="form-label">LMI number</label>
-          <input name="LmiNumber" class="form-input" placeholder="e.g. LMI-0042"/>
+          <label class="form-label" asp-for="LmiNumber">LMI number</label>
+          <input asp-for="LmiNumber" class="form-input" placeholder="e.g. LMI-0042"/>
         </div>
       </div>
       <div class="form-row">
-        <label class="form-label">ECSA number</label>
-        <input name="EcsaNumber" class="form-input"/>
+        <label class="form-label" asp-for="EcsaNumber">ECSA number</label>
+        <input asp-for="EcsaNumber" class="form-input"/>
       </div>
       <div style="display:flex;gap:10px;margin-top:20px">
         <button type="submit" class="btn btn-primary">Create user</button>
@@ -45,3 +50,7 @@
     </form>
   </div>
 </div>
+
+@section Scripts {
+  <partial name="_ValidationScriptsPartial" />
+}

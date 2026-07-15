@@ -1,0 +1,47 @@
+@model UpdateUserRequest
+@{ ViewData["Title"] = "Edit User"; }
+<div style="max-width:560px">
+  <div class="table-card" style="padding:24px">
+    <h2 style="font-size:16px;font-weight:600;margin-bottom:20px">Edit user</h2>
+    <form asp-action="Edit" asp-route-id="@ViewBag.UserId" method="post">
+      @Html.AntiForgeryToken()
+      <div asp-validation-summary="ModelOnly" style="color:var(--danger);font-size:13px;background:#fee2e2;padding:10px;border-radius:8px;margin-bottom:14px" class="@(ViewData.ModelState.IsValid ? "d-none" : "")"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-row">
+          <label class="form-label" asp-for="FirstName">First name <span class="required-star">*</span></label>
+          <input asp-for="FirstName" class="form-input"/>
+          <span asp-validation-for="FirstName" style="color:var(--danger);font-size:12px"></span>
+        </div>
+        <div class="form-row">
+          <label class="form-label" asp-for="LastName">Last name <span class="required-star">*</span></label>
+          <input asp-for="LastName" class="form-input"/>
+          <span asp-validation-for="LastName" style="color:var(--danger);font-size:12px"></span>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-row">
+          <label class="form-label">Role <span class="required-star">*</span></label>
+          <select asp-for="Role" asp-items="Html.GetEnumSelectList<UserRole>()" class="form-select"></select>
+        </div>
+        <div class="form-row">
+          <label class="form-label">LMI number</label>
+          <input asp-for="LmiNumber" class="form-input" placeholder="e.g. LMI-0042"/>
+        </div>
+      </div>
+      <div class="form-row" style="margin-top:4px">
+        <label class="checkbox-label">
+          <input asp-for="IsActive" type="checkbox" data-confirm-uncheck="Deactivate @Model.FirstName @Model.LastName's login? They will no longer be able to sign in."/>
+          Account is active (uncheck to deactivate login)
+        </label>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:20px">
+        <button type="submit" class="btn btn-primary">Save changes</button>
+        <a asp-action="Index" class="btn btn-ghost">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+@section Scripts {
+  <partial name="_ValidationScriptsPartial" />
+}

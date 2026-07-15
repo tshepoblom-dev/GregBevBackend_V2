@@ -178,6 +178,7 @@ public class WorkOrder : OrgScopedEntity
     public DateTimeOffset ScheduledDate { get; set; }
     public string? Notes { get; set; }
     public bool IsCompleted { get; set; }
+    public bool IsCancelled { get; set; }
     public ICollection<Inspection> Inspections { get; set; } = [];
 }
 

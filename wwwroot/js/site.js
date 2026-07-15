@@ -2,14 +2,13 @@
   'use strict';
 
   // ── Toast auto-dismiss ────────────────────────────────────────────────
-  const toast = document.getElementById('toast');
-  if (toast) {
+  document.querySelectorAll('.toast').forEach(toast => {
     setTimeout(() => {
       toast.style.transition = 'opacity .4s';
       toast.style.opacity    = '0';
       setTimeout(() => toast.remove(), 400);
     }, 4000);
-  }
+  });
 
   // ── Table search filter ───────────────────────────────────────────────
   const search = document.getElementById('tableSearch');
@@ -23,9 +22,25 @@
   }
 
   // ── Confirm before dangerous forms ───────────────────────────────────
-  document.querySelectorAll('[data-confirm]').forEach(el =>
-    el.addEventListener('click', function (e) {
-      if (!confirm(this.dataset.confirm)) e.preventDefault();
+  // Exposed globally so dynamically-rendered content (e.g. builder.js) can
+  // (re-)bind newly-injected [data-confirm] elements after an innerHTML swap.
+  window.gbBindConfirm = function (root = document) {
+    root.querySelectorAll('[data-confirm]').forEach(el => {
+      if (el.dataset.confirmBound) return;
+      el.dataset.confirmBound = '1';
+      el.addEventListener('click', function (e) {
+        if (!confirm(this.dataset.confirm)) e.preventDefault();
+      });
+    });
+  };
+  window.gbBindConfirm();
+
+  // ── Confirm before unchecking a state-changing checkbox ────────────────
+  // e.g. <input type="checkbox" data-confirm-uncheck="Deactivate Jane's login?" />
+  // Reverts the checkbox if the user cancels — does not block form submit.
+  document.querySelectorAll('[data-confirm-uncheck]').forEach(cb =>
+    cb.addEventListener('change', function () {
+      if (!this.checked && !confirm(this.dataset.confirmUncheck)) this.checked = true;
     })
   );
 
